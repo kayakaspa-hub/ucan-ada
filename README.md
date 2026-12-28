@@ -1,7 +1,7 @@
-# Uçan Ada
+# Cold Front
 
-Üçüncü şahıs, 3B, takımlı mobil nişancı oyunu (Three.js).
+Üçüncü şahıs, 3B, takımlı mobil nişancı oyunu (Three.js). Eski adı: Uçan Ada.
 
-Oyna: https://kayakaspa-hub.github.io/ucan-ada/
+Oyna: https://kayakaspa-hub.github.io/carkci/ucan-ada/
 
-Dosyalar: `index.html` oyun, `asker.js` asker modeli, `agac.js` ağaç dokuları, `firebase-kurallari.json` online modun veritabanı kuralları.
+Yayındaki kopya `carkci` deposunun `ucan-ada` klasöründedir; bu depo yedektir.
