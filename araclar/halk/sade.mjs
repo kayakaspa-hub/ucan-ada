@@ -1,0 +1,3 @@
+import fs from 'fs';import{MeshoptSimplifier as S}from '/tmp/mo/node_modules/meshoptimizer/index.js';await S.ready;S.useExperimentalFeatures=true;
+const o=f=>fs.readFileSync(f,'utf8').split(/\s+/).filter(Boolean).map(Number);const P=new Float32Array(o('g.txt')),T=new Uint32Array(o('t.txt')),A=new Float32Array(o('n.txt'));
+const[r]=S.simplifyWithAttributes(T,P,3,A,4,[.3,.3,.3,.3],null,process.argv[2]*3,1,['Prune']);console.log(JSON.stringify([...r]))

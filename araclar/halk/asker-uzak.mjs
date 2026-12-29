@@ -1,0 +1,5 @@
+import fs from 'fs';import{MeshoptSimplifier as S}from '/tmp/mo/node_modules/meshoptimizer/index.js';await S.ready;
+const b=fs.readFileSync('/home/claude/carkci/ucan-ada/govde.bin'),n=b.readUInt32LE(0),h=JSON.parse(b.subarray(4,4+n)),N=h.v;let at=4+n;const al=(C,m)=>{const B=b.buffer.slice(b.byteOffset+at,b.byteOffset+at+m*C.BYTES_PER_ELEMENT);at+=Math.ceil(m*C.BYTES_PER_ELEMENT/4)*4;return new C(B)};
+const p=al(Uint16Array,N*3),uv=al(Uint16Array,N*2);al(Int8Array,N*4);al(Uint8Array,N*4);al(Uint8Array,N*4);const T=new Uint32Array(al(Uint16Array,h.i)),P=Float32Array.from(p),A=Float32Array.from(uv,v=>v/65535);
+const L=[[2600,.02],[800,.2]].map(([t,e])=>{let[r,x]=S.simplifyWithAttributes(T,P,3,A,2,[.5,.5],null,t*3,e,t<1000?[]:['Prune']);console.log(t,r.length/3,x);return Uint16Array.from(r)});
+fs.writeFileSync('asker-uzak.bin',Buffer.concat([Buffer.from(new Uint32Array(L.map(a=>a.length)).buffer),...L.map(a=>Buffer.from(a.buffer))]))
