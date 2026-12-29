@@ -1,7 +1,7 @@
 import re
 src=open('uret.py').read();exec(src[:src.index("axis=lambda")]);exec(src[src.index("axis=lambda"):src.index("# kıyı uzaklığı")])
 import struct
-D=np.load('arazi.npz');h=D['h'];used=D['used'];inl=D['inl'];buz=D['buz'];town=D['town'];J=json.load(open('yol.json'));ob=J['ob'];WL=-1.1
+D=np.load('arazi.npz');h=D['h'];SM_=D['smask'];used=np.maximum(D['used'],SM_>.4);inl=D['inl'];buz=D['buz'];town=D['town'];J=json.load(open('yol.json'));ob=J['ob'];WL=-1.1
 K=1.5;W_,H_=int((NX-1)*GS*K),int((NZ-1)*GS*K)
 px=(np.arange(W_)+.5)/K+X0;pz=(np.arange(H_)+.5)/K+Z0;PX,PZ=np.meshgrid(px,pz)
 def up(a,o=1):return cv2.remap(a.astype(np.float32),((PX-X0)/GS).astype(np.float32),((PZ-Z0)/GS).astype(np.float32),cv2.INTER_CUBIC if o>1 else cv2.INTER_LINEAR)
@@ -29,8 +29,8 @@ rd=np.zeros(PX.shape,np.float32);tr=np.zeros(PX.shape,np.float32)
 for y in J['yol']:
     q=np.array(y['p']);pts=np.stack([(q[:,0]-X0)*K,(q[:,1]-Z0)*K],1);im=np.zeros(PX.shape,np.uint8);cv2.polylines(im,[np.round(pts*16).astype(np.int32)],False,255,max(2,round((y['w']-.8)*K)),cv2.LINE_AA,4);im=cv2.GaussianBlur(im,(0,0),1.5).astype(np.float32)/255
     (rd if y['w']>4.5 else tr)[...]=np.maximum(rd if y['w']>4.5 else tr,im)
-yolm=np.clip(np.maximum(rd,tr)*(1.12+(benek-.5)*2.2),0,1)
-yc=mixc(np.broadcast_to(C(142,114,78),PX.shape+(3,)),C(166,140,102),benek*2-.5);yc=mixc(yc,C(150,140,124),sm(60,110,hh));yc=mixc(yc,C(176,92,36),(benek>.6)*sonb*.8)
+sm2=up(SM_);yolm=np.clip(np.maximum(rd,tr)*(1.12+(benek-.5)*2.2)+sm(.3,.8,sm2)*.7,0,1)
+rd=np.maximum(rd,0);yc=mixc(np.broadcast_to(C(142,114,78),PX.shape+(3,)),C(166,140,102),benek*2-.5);yc=mixc(yc,C(150,140,124),sm(60,110,hh));yc=mixc(yc,C(176,92,36),(benek>.6)*sonb*.8)
 kk=KAR*(1-kaya*.62)*np.clip(1-sm(.95,1.7,S),0.12,1)
 sc=mixc(np.broadcast_to(C(226,232,241),PX.shape+(3,)),C(205,214,228),.5+n2*1.4);c=mixc(c,sc,kk);ys=mixc(np.broadcast_to(C(186,189,196),PX.shape+(3,)),C(150,142,134),.35+n1);yc=mixc(yc,ys,KAR*.9);c=mixc(c,yc,yolm*.93)
 b=up(buz.astype(float));bc=mixc(np.broadcast_to(C(150,182,200),PX.shape+(3,)),C(206,222,232),.5+n2*2);c=mixc(c,bc,sm(.3,.7,b))
@@ -53,7 +53,7 @@ while len(AG)<7200 and t0<260000:
     t0+=1;x=r3.uniform(X0+30,-X0-30);z=r3.uniform(Z0+20,-Z0-20);y=at(h,x,z)
     if y<WL+1.2 or at(sl,x,z)>.95 or at(yd,x,z)<4.5:continue
     f=at(fd,x,z);tw=at(town,x,z);k=.05*(1-tw)*(y<150)*at(gol,x,z)+f*.95
-    if tw>.4:k=0
+    if tw>.4:k=.16*(at(SM_,x,z)<.05)*(at(yd,x,z)>3.4)*(abs(z)<868)
     if r3.random()>k or not bos(x,z,4.2 if f>.5 else 7):continue
     s=float(snow(x,y,z));sn=float(sm(-120,190,z));igne=np.clip(s*1.3+ (y-70)/70+ .55*(1-sn)+.1,0,1)
     if r3.random()<igne:tur=r3.choice(4,p=[.4,.3,.08,.22] if s>.3 else [.3,.2,.38,.12])
@@ -69,6 +69,6 @@ while len(KY)<560 and t0<200000:
 print('kaya',len(KY))
 def pak(l,o):
     a=np.array(l);x=np.round((a[:,0]-X0)*50).astype('<u2');z=np.round((a[:,1]-Z0)*34).astype('<u2');return x.tobytes()+z.tobytes()+a[:,2].astype('u1').tobytes()+np.round(a[:,3]*o).astype('u1').tobytes()+np.round(a[:,4]*255).astype('u1').tobytes()+np.round(a[:,5]*255).astype('u1').tobytes()
-hd=json.dumps(dict(nx=NX,nz=NZ,gs=GS,x0=X0,z0=Z0,ag=len(AG),ky=len(KY),ob=ob,yol=[dict(ad=y['ad'],w=y['w'],p=[[round(a,1) for a in q] for q in y['p']+[y['p'][-1]]]) for y in J['yol']]),separators=(',',':')).encode();hd+=b' '*(-(len(hd)+4)%4)
+hd=json.dumps(dict(nx=NX,nz=NZ,gs=GS,x0=X0,z0=Z0,ag=len(AG),ky=len(KY),ob=ob,seh=J['seh'],yol=[dict(ad=y['ad'],w=y['w'],p=[[round(a,1) for a in q] for q in y['p']+[y['p'][-1]]]) for y in J['yol']]),separators=(',',':')).encode();hd+=b' '*(-(len(hd)+4)%4)
 yo=np.clip(yd*8,0,255).astype('u1')
 b=struct.pack('<I',len(hd))+hd+np.round((h+20)*200).astype('<u2').tobytes()+pak(AG,100)+pak(KY,60)+yo.tobytes();open('dunya.bin','wb').write(b);print(len(b))

@@ -21,7 +21,7 @@ wx=X+fbm(X,Z,130,3)*46;wz=Z+fbm(X,Z,130,9)*46;Uw=wx-axis(np.clip(wz,-930,930))
 land=np.abs(Uw)<halfw(wz)*1.0;inl=(distance_transform_edt(land)-distance_transform_edt(~land))*GS
 sib=sm(350,-350,Z) if 0 else 1-sm(-350,350,Z)
 base=np.where(Z>0,lerp(15,5,sm(330,640,Z)),lerp(15,46,sm(0,1,np.clip((350-Z)/700,0,1))));base=lerp(lerp(15,5,sm(330,640,Z)),lerp(44,62,sm(330,640,-Z)),sib)
-town=np.maximum(np.exp(-(np.hypot(X-axis(750.),(Z-750)*1.05)/150)**6),np.exp(-(np.hypot(X-axis(-750.),(Z+750)*1.05)/150)**6))
+town=np.maximum(np.exp(-(np.hypot(X-axis(750.),(Z-750)*1.05)/172)**7),np.exp(-(np.hypot(X-axis(-750.),(Z+750)*1.05)/172)**7))
 h=base+(fbm(X,Z,170,21)*17+fbm(X,Z,60,31)*5)*(1-town)
 # merkezî dağ: adanın eğimine paralel uzanan büyük kütle
 ct,st=np.cos(np.radians(40.7)),np.sin(np.radians(40.7));AL=X*st+Z*ct;AC=X*ct-Z*st
@@ -41,7 +41,7 @@ kuv=(.3+.55*sm(.05,.45,t));H=(h0+(gaussian_filter(H,.7)-h0)*kuv).astype(np.float
 H2=H.copy();lib.isil(H2,m,NX,NZ,90,2.15);h=lerp(H2,H,kaya*.75).astype(float);h=lerp(gaussian_filter(h,1.1),h,.3+.5*kaya)+fbm(X,Z,24,101,3)*2.6*sm(.05,.3,t)
 # şehir düzlükleri ve göller
 for s in(1,-1):
-    c=(axis(s*750.),s*750.);dd=np.hypot(X-c[0],(Z-c[1])*1.05);lvl=6+(s<0)*56;eg=(np.abs(Z)-750)/130*(4 if s<0 else 2.2);h=lerp(lvl+eg*np.clip(1,0,1)+fbm(X,Z,90,71)*1.2,h,sm(118,178,dd))
+    c=(axis(s*750.),s*750.);dd=np.hypot(X-c[0],(Z-c[1])*1.05);lvl=6+(s<0)*56;B_=s*Z-750;A_=s*X-abs(axis(750.));eg=B_/130*(4 if s<0 else 2.2)+(7*sm(72,94,B_)*sm(82,58,np.abs(A_)) if s<0 else 2*sm(66,82,B_)*sm(70,50,np.abs(A_)));h=lerp(lvl+eg*np.clip(1,0,1)+fbm(X,Z,90,71)*1.2,h,sm(146,196,dd))
 GOL=(axis(455.)-105,470.,44.);BUZ=(axis(-470.)+95,-478.,40.)
 r=np.hypot(X-GOL[0],Z-GOL[1])+fbm(X,Z,40,81)*14;h=lerp(np.minimum(h,-5),h,sm(GOL[2]-16,GOL[2]+22,r))
 r2=np.hypot(X-BUZ[0],Z-BUZ[1])+fbm(X,Z,40,82)*12;bh=float(np.median(h[r2<30]));h=lerp(bh-1,h,sm(BUZ[2]-6,BUZ[2]+26,r2));buz=r2<BUZ[2]-7
@@ -97,6 +97,27 @@ yol('kuzeybatı omuz',KB,TEPE,3.8,.32,.75);yol('kb iniş',AE,KB,3.8,.3,.8)
 yol('doğu omuz',KO,TEPE,3.8,.32,.75);yol('doğu iniş',DOG,KO,3.8,.32,.8)
 yol('gd omuz',KD,KO,3.8,.32,.8);yol('gd iniş',SE,KD,3.8,.32,.8)
 yol('batı omuz',KG,KB,3.8,.32,.8);yol('batı iniş',SE,KG,3.8,.32,.8)
+# --- şehirler: ev tabanları düzlenir ---
+import plan
+SEH=[]
+def duz(x,z,a,w,d,pay=1.5,gec=9,kot=None):
+    global h
+    c,s_=np.cos(a),np.sin(a);dx,dz=X-x,Z-z;lx=np.abs(dx*c-dz*s_)-w/2-pay;lz=np.abs(dx*s_+dz*c)-d/2-pay;D=np.hypot(np.maximum(lx,0),np.maximum(lz,0));ic=(lx<0)&(lz<0)
+    if kot is None:kot=float(map_coordinates(h,[[(z-Z0)/GS],[(x-X0)/GS]],order=1)[0])
+    h=lerp(kot,h,sm(2.2,gec,D));return kot
+SMASK=np.zeros((NZ,NX))
+for P,ev,yon in plan.yap():
+    s=P['s'];g=dict(s=s,cx=s*plan.CX,cz=s*750.,sok=[],mey=[],ev=[])
+    for ad,w,L in P['sok']:
+        q=plan.dunya(P,L);l=np.r_[0,np.cumsum(np.hypot(*np.diff(q,axis=0).T))];t=np.linspace(0,l[-1],int(l[-1]/4)+2);q=np.stack([np.interp(t,l,q[:,k]) for k in(0,1)],1);g['sok'].append([ad,w,q.round(2).tolist()])
+        for x,z in q:SMASK=np.maximum(SMASK,1-sm(w*.5+1,w*.5+5,np.hypot(X-x,Z-z)))
+    for m,R in P['mey']:x,z=plan.dunya(P,m)[0];g['mey'].append([float(x),float(z),R]);SMASK=np.maximum(SMASK,1-sm(R,R+4,np.hypot(X-x,Z-z)))
+    x,z=plan.dunya(P,(yon['x'],yon['z']))[0];a=np.arctan2(s*np.sin(yon['a']),s*np.cos(yon['a']));kot=duz(x,z,a,yon['w'],yon['d'],5,14);g['yon']=[float(x),float(z),yon['w'],yon['d'],float(a),kot]
+    # sokak boyunca pürüz giderilir
+    h=lerp(h,gaussian_filter(h,2.2),SMASK*.9)
+    for e in ev:
+        x,z=plan.dunya(P,(e['x'],e['z']))[0];a=float(np.arctan2(s*np.sin(e['a']),s*np.cos(e['a'])));k=duz(x,z,a,e['w'],e['d'],.8,7);g['ev'].append([round(float(x),2),round(float(z),2),round(e['w'],2),round(e['d'],2),round(a,4),e['k'],round(k,3),e['sk']]);c,s_=np.cos(a),np.sin(a);dx,dz=X-x,Z-z;SMASK=np.maximum(SMASK,((np.abs(dx*c-dz*s_)<e['w']/2+2.5)&(np.abs(dx*s_+dz*c)<e['d']/2+2.5))*1.)
+    c,s_=np.cos(g['yon'][4]),np.sin(g['yon'][4]);dx,dz=X-g['yon'][0],Z-g['yon'][1];SMASK=np.maximum(SMASK,((np.abs(dx*c-dz*s_)<yon['w']/2+4)&(np.abs(dx*s_+dz*c)<yon['d']/2+4))*1.);SEH.append(g)
 # yol üstünde kalan dik basamakları yerel olarak yumuşat
 for tur in range(40):
     kot=[]
@@ -109,5 +130,5 @@ for tur in range(40):
 print('basamak turu',tur,'kalan',len(kot))
 for y in YOL:y['p'][:,2]=H_(y['p'][:,:2])
 ob=dict(zirve=TEPE,KD=KD,KB=KB,KG=KG,KO=KO,gol=GOL,buz=BUZ,A0=A0,S0=S0)
-np.savez('arazi.npz',h=h,used=used,inl=inl,buz=buz,town=town);json.dump(dict(yol=[dict(ad=y['ad'],w=y['w'],p=y['p'].round(2).tolist()) for y in YOL],ob={k:[float(a) for a in v] for k,v in ob.items()}),open('yol.json','w'))
+np.savez('arazi.npz',h=h,used=used,inl=inl,buz=buz,town=town,smask=SMASK);json.dump(dict(yol=[dict(ad=y['ad'],w=y['w'],p=y['p'].round(2).tolist()) for y in YOL],seh=SEH,ob={k:[float(a) for a in v] for k,v in ob.items()}),open('yol.json','w'))
 gx,gz=np.gradient(h,GS)[::-1];nn=np.dstack([-gx,np.ones_like(h),-gz]);nn/=np.linalg.norm(nn,axis=2,keepdims=True);L=np.clip(nn@np.array([.48,.6,.64]),0,1);im=np.where(h<-1.1,60,30+225*L**1.3).astype(np.uint8);im=cv2.applyColorMap(np.clip((h+8)*1.1,0,255).astype(np.uint8),cv2.COLORMAP_TERRAIN if hasattr(cv2,'COLORMAP_TERRAIN') else cv2.COLORMAP_SUMMER)*(im[...,None]/255.);im[used>.5]=im[used>.5]*.4+np.array([40,40,200])*.6;cv2.imwrite('a.png',cv2.resize(cv2.rotate(im.astype(np.uint8),cv2.ROTATE_90_CLOCKWISE),None,fx=2.4,fy=2.4,interpolation=cv2.INTER_CUBIC));print(h.max(),np.percentile(np.hypot(gx,gz)[d<.8],[50,80,95]))
