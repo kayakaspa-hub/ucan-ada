@@ -8,6 +8,11 @@ def liste(n):
     global at
     x=np.frombuffer(b,'<u2',n,at).copy();z=np.frombuffer(b,'<u2',n,at+n*2).copy();q=np.frombuffer(b,np.uint8,n*4,at+n*4).reshape(4,n).copy();at+=n*8;return x,z,q
 AG=liste(D['ag']);KY=liste(D['ky']);YU=np.frombuffer(b,np.uint8,NX0*NZ,at).reshape(NZ,NX0)
+# kuzeye büyütme (Karaköprü): KZ satır eklenir; eski dünyanın ve Urfa'nın arazisi aynı kalır
+KZ=192;Z0E,NZE=Z0,NZ;AG,KY=[(L_[0],np.round((L_[1]/34+KZ*GS)*26).astype('<u2'),L_[2]) for L_ in(AG,KY)];eskiH=old
+old=np.vstack([np.full((KZ,NX0),-7.5),old]);YU=np.vstack([np.full((KZ,NX0),255,np.uint8),YU]);NZ+=KZ;Z0-=KZ*GS
+def kuzgur(r_,n,o,t):
+    k=int(KZ*GS/o)+3;return np.vstack([np.random.default_rng(t+500).normal(size=(k,n.shape[1])),n]),k
 NX=NX0+624;K=1.643;XU=640.
 gx=X0+np.arange(NX)*GS;gz=Z0+np.arange(NZ)*GS;X,Z=np.meshgrid(gx,gz)
 W=lambda p:(XU+(p[0]-290)*K,(p[1]-429)*K)
@@ -15,20 +20,22 @@ cl=lambda t:np.clip(t,0,1)
 def sm(a,b,x):t=cl((x-a)/(b-a));return t*t*(3-2*t)
 rng=np.random.default_rng(11)
 def gur(olc,tohum):
-    r=np.random.default_rng(tohum);a=r.normal(size=(int(NZ*GS/olc)+4,int(NX*GS/olc)+4));return map_coordinates(a,[(Z-Z0)/olc+1,(X-X0)/olc+1],order=3,mode='nearest')
+    r=np.random.default_rng(tohum);a,k=kuzgur(r,r.normal(size=(int(NZE*GS/olc)+4,int(NX*GS/olc)+4)),olc,tohum);return map_coordinates(a,[(Z-Z0E)/olc+1+k,(X-X0)/olc+1],order=3,mode='nearest')
 # ---------- arazi ----------
 def g(x,y,a,b_,h,r=0):
     u0,v0=W((x,y));c,s=math.cos(r),math.sin(r);dx,dz=X-u0,Z-v0;u=dx*c+dz*s;v=-dx*s+dz*c;return h*np.exp(-(u/(a*K))**2-(v/(b_*K))**2)
 E=9+1.45*(g(330,640,130,120,46)+g(300,480,95,110,30)+g(430,700,110,70,22)+g(480,630,90,45,14)+g(330,240,90,90,16)+g(620,90,130,70,14)+g(690,400,70,110,7)+g(1010,95,150,60,11)-g(1150,650,260,170,3))
 E+=gur(150,1)*1.5+gur(60,2)*.7+gur(24,3)*.18*(1+np.clip((E-12)/12,0,3))
 # eski kıyıdan doğuya: bozkır düzlüğü, dışta deniz
-kiyi=np.array([X0+GS*(np.flatnonzero(r>-1.2)[-1] if (r>-1.2).any() else 200) for r in old]);kiyi=gaussian_filter(kiyi,6)[:,None]
+kiyi=np.array([X0+GS*(np.flatnonzero(r>-1.2)[-1] if (r>-1.2).any() else 200) for r in eskiH]);kiyi=gaussian_filter(kiyi,6);kiyi=np.r_[np.full(KZ,kiyi[0]),kiyi][:,None]
 kon=np.hypot(np.maximum(0,np.abs(Z)-560)/1.0,np.maximum(0,X-2130)/1.0)+gur(170,5)*16+gur(60,6)*6   # dış kıyı biçimi
 kara=1-sm(150,245,kon)
 eskiKar=1-sm(700,800,np.abs(Z))
 duzluk=5.5+gur(210,7)*2.4+gur(70,8)*.8+sm(-60,-420,Z)*sm(620,250,X)*6
 gecis=sm(470,760,X);N=duzluk*(1-gecis)+E*gecis
-N=-7.5+(N+7.5)*np.minimum(kara,1-sm(690,850,np.abs(Z)-gur(150,9)*20))
+N=N+5*sm(-760,-1350,Z)+24*np.exp(-((X-1835)/62)**2-((Z+1140)/85)**2)
+kon2=np.hypot(np.maximum(0,np.maximum(1110-X,X-1825)),np.maximum(0,np.maximum(-1415-Z,Z+600)))+gur(170,5)*16+gur(60,6)*6
+N=-7.5+(N+7.5)*np.maximum(np.minimum(kara,1-sm(690,850,np.abs(Z)-gur(150,9)*20)),1-sm(25,95,kon2))
 A=np.full((NZ,NX),-7.5);A[:,:NX0]=old
 m=sm(-70,25,X-kiyi);Nm=-7.5+(N+7.5)*m;k=2.2
 H=np.where(m>0,np.logaddexp(A/k,Nm/k)*k-np.where(np.minimum(A,Nm)<-6,0,0),A)
@@ -70,7 +77,8 @@ def alan(H,ince=False):
         w=1-sm(3.2,8.5,dM);y=PY+(PY+24.5+.6-PY)*np.clip((sM-5)/(LM-14),0,1);w=np.where(dP<0,0,w);w=np.where(dK<-3,w*sm(-14,-5,dK),w);h=h*(1-w)+y*w
         h=np.where(dP<-3.2,PY-3.4,h)
     return h
-H=alan(H)
+KT=sm(-690,-745,Z) # kuzeyde kale çevresinin taban yüksekliği uygulanmaz, kıyı doğal kalır
+H=alan(H)*(1-KT)+H*KT
 OTEL=[(1483,-642),(1505,-646),(1515,-637),(1518,-604),(1504,-573),(1466,-573),(1470,-626)];OY=11.;dO=isaretli(OTEL);dA=np.hypot(X-1431,Z+630)-15
 H=OY+(H-OY)*sm(1,30,dO)
 # ---------- yollar ----------
@@ -111,7 +119,7 @@ def bul(bas,son,cekim=None):
     return [tuple(q) for q in r[::4]]+([tuple(r[-1])] if (len(r)-1)%4 else [])
 kuz=yol[[i for i,y in enumerate(yol) if y['ad']=='Akçakale Caddesi'][0]]
 al=kuz['v'][-1];kuz['v'].append((al[0]+13,al[1]+22));u,al=kuz['v'][0],kuz['v'][-1];kuz['tap']=1
-SB=bul((-43,-604),(u[0]-92,u[1]-92))+[(u[0]-46,u[1]-78),(u[0]-16,u[1]-52),(u[0]-3,u[1]-24),u];AL=bul((43,604),(al[0]-150,al[1]+72))+[(al[0]-70,al[1]+80),(al[0]-8,al[1]+68),(al[0]+17,al[1]+32),al]
+SB=bul((-43,-604),(1100,-800))+[(1150,-798),(1200,-780)];AL=bul((43,604),(al[0]-150,al[1]+72))+[(al[0]-70,al[1]+80),(al[0]-8,al[1]+68),(al[0]+17,al[1]+32),al]
 yol+=[{'ad':'Siberia Yolu','t':'cadde','w':GEN['cadde'],'v':SB,'bag':1},{'ad':'Alderon Yolu','t':'cadde','w':GEN['cadde'],'v':AL,'bag':1}]
 for y in yol:y['p']=cr(y['v'])
 # ara sokakların uçları en yakın yolun çizgisine oturur
@@ -123,11 +131,17 @@ for y in _ek:
         q=min((p for o in yol if o is not y and o['t']!='eski' for p in o['p']),key=lambda p:math.hypot(p[0]-v[u][0],p[1]-v[u][1]));d_=math.hypot(q[0]-v[u][0],q[1]-v[u][1]);assert d_<22,(v[u],q)
         v[u]=(float(q[0]),float(q[1]))
     y['v']=v;y['p']=cr(v)
+# ---------- Karaköprü yolları ----------
+for a_,t_,p_ in _Y.KKY:
+    v=[tuple(map(float,q)) for q in p_]
+    if a_ in('Haliliye Bulvarı','Karaköprü Bulvarı','Karşıyaka Caddesi','AVM Girişi'):u_=0 if a_=='AVM Girişi' else -1;v[u_]=tuple(map(float,min((p for o in yol if (not o.get('kk') or a_[0]=='K' and a_[3]=='ş' or u_==0) and not o.get('bag') for p in o['p']),key=lambda p:math.hypot(p[0]-v[u_][0],p[1]-v[u_][1]))))
+    yol.append({'ad':a_,'t':t_,'w':GEN[t_],'v':v,'p':cr(v),'kk':1,**({'tek':1} if a_=='AVM Girişi' else {})})
 # ---------- dönel kavşaklar ve kavşaklar ----------
 DK=[(807,13.5),(548,501),(866,645),(562,299),(737,212),(807,205),(1168,250),(442,318),(925,573),(1068,190)]
 donel=[]
 for q in DK:
     x,z=W(q);bu=any(y['t']=='ana' and np.min(np.hypot(*(y['p']-(x,z)).T))<4 for y in yol);donel.append([x,z,26. if bu else 19.5,11. if bu else 8.5])
+for x,z in(_Y.KJ,_Y.KN,_Y.KD):donel.append([x,z,26. if (x,z)!=_Y.KD else 19.5,11. if (x,z)!=_Y.KD else 8.5])
 kav=[]
 def ekle(x,z,w):
     for d in donel:
@@ -175,10 +189,10 @@ for x,z,r,_ in donel:
 bas=np.array([(-43,-604),(43,604)]);kr=np.minimum(np.hypot(X+43,Z+604),np.hypot(X-43,Z-604));guc=sm(4,40,kr)
 hed_=gaussian_filter(np.where(best<30,hed,H),.6)
 w=(1-sm(3.5,23,best))*guc;H2=H*(1-w)+hed_*w
-a=sm(2.5,10,best);H2=H2*(1-a)+alan(H2,True)*a
+a=sm(2.5,10,best);H2=H2*(1-a)+(alan(H2,True)*(1-KT)+H2*KT)*a
 a=1-sm(.5,7,dO);a=np.where(dO<.5,1,a*sm(0,4,best));H2=H2*(1-a)+OY*a
 MEY=[]
-for ad,x0,x1,z0,z1 in(('han',1282.5,1317,86,118.5),('bedesten',1283,1315.5,121,131),('ulu',1281.5,1312,-31,14)):
+for ad,x0,x1,z0,z1 in(('han',1282.5,1317,86,118.5),('bedesten',1283,1315.5,121,131),('ulu',1281.5,1312,-31,14),('avm',1536,1662,-826,-742),('kpark',1572,1632,-1258,-1200),('kcami',1607,1651,-1152,-1108),('saha',1692,1742,-1147,-1113)):
     d=np.maximum(np.maximum(x0-X,X-x1),np.maximum(z0-Z,Z-z1));y=float(np.median(H2[(np.abs(d)<2.5)&(best>-2)]));a=(1-sm(.3,3.5,d))*sm(-.5,1.5,best);H2=H2*(1-a)+y*a;MEY.append([ad,x0,x1,z0,z1,round(y,2)])
 print(MEY);print('otel kenarı yola',[round(float(v),1) for v in best[np.abs(dO)<1.2][::9]],'yol yüksekliği',round(float(H2[(best<0)&(dO<14)].min()),1),round(float(H2[(best<0)&(dO<14)].max()),1))
 print('park çevresi',[round(float(v),1) for v in H2[(np.abs(dP)<1.6)][::25]])
@@ -186,43 +200,6 @@ print('park çevresi',[round(float(v),1) for v in H2[(np.abs(dP)<1.6)][::25]])
 for y in yol:
     h=oku(H2,y['p']);n=5;e=np.abs(h[n:]-h[:-n])/np.maximum(1,y['L'][n:]-y['L'][:-n]);print('%-28s %5d u  eğim en çok %.2f  yükseklik %.0f–%.0f'%(y['ad'] or '-',y['L'][-1],e.max(),h.min(),h.max()))
 H2=np.clip(H2,-7.5,300)
-# ---------- renk ----------
-def boya(x0,z0,w,h,px,eski=None):
-    """görünen zemin: bozkır toprağı, kuru ot, kızıl Harran toprağı, kaya, kıyı kumu, asfalt izi"""
-    gxx=x0+(np.arange(w)+.5)*px;gzz=z0+(np.arange(h)+.5)*px;P,Q=np.meshgrid(gxx,gzz);al=lambda F,o=1:map_coordinates(F,[(Q-Z0)/GS,(P-X0)/GS],order=o,mode='nearest').astype(np.float32)
-    def nz(o,t):
-        r=np.random.default_rng(t);a=r.normal(size=(int(h*px/o)+5,int(w*px/o)+5));a=np.random.default_rng(t).normal(size=(int(1900/o)+5,int(3100/o)+5));return map_coordinates(a,[(Q-Z0)/o+1,(P-X0)/o+1],order=3,mode='nearest').astype(np.float32)
-    hh=al(H2);gy,gx_=np.gradient(gaussian_filter(H2,.8),GS);eg=al(np.hypot(gx_,gy));b_=al(best)
-    n1,n2,n3,n4=nz(120,21),nz(38,22),nz(11,23),nz(3.2,24)
-    kar=lambda a,b,t:a*(1-t[...,None])+np.array(b)*t[...,None]
-    c=np.ones((h,w,3),np.float32)*np.array([.60,.525,.385]);c=kar(c,[.545,.505,.335],cl(.5+n1*.4+n2*.35)*.75)
-    c=kar(c,[.60,.495,.365],sm(1250,1900,P)*cl(.55+n2*.5)*.85);c=kar(c,[.50,.47,.30],cl(n2*.6+n3*.35-.25)*.7);c=kar(c,[.66,.60,.47],cl(n3*.5-n1*.3-.35)*.6)
-    c=kar(c,[.62,.555,.44],sm(.22,.5,eg));c=kar(c,[.70,.62,.47],1-sm(-1.2,1.6,hh));c=kar(c,[.42,.43,.36],1-sm(-3,-1.6,hh))
-    p_,k_,m_=al(dP),al(dK),al(dM);c=kar(c,[.30,.385,.175],(1-sm(-3,4,np.minimum(al(dA),al(dO)-6)))*(.92+n3*.1))
-    ye=(1-sm(-2,20,p_))*np.where(Q>246,1-sm(0,1.3,eg-.25)*.6,1);ye=np.maximum(ye,.8*(1-sm(8,30,k_))*(1-sm(.5,1.1,eg))*(Q<284)*(k_>2));c=kar(c,[.30,.385,.175],cl(ye*(.95+n3*.12)))
-    c=kar(c,[.66,.575,.40],(1-sm(-3,0,k_))*.85);c=kar(c,[.60,.47,.27],(k_<-2)*cl(.4+n3*.4+n2*.3)*.6);c=kar(c,[.63,.555,.445],sm(.55,1.1,eg)*(k_<40));c=kar(c,[.70,.63,.51],(1-sm(2.4,4.2,m_))*(p_>0))
-    c*=(1+n4*.035+n3*.03)[...,None];sh=1+np.clip((al(gx_)+al(gy))*.35,-.22,.2);c*=sh[...,None];c=kar(c,[.16,.365,.425],1-sm(-6,-2.6,hh))
-    eb=sm(1155,1180,P)*(1-sm(1455,1485,P))*sm(-165,-140,Q)*(1-sm(325,345,Q));eb=np.where((Q>140)&(P<1296),0,eb);eb=np.where((Q>185)&(P>1352),0,eb);c=kar(c,[.57,.51,.42],eb*.75)
-    kb=sm(1150,1185,P)*(1-sm(1590,1650,P))*sm(-770,-745,Q)*(1-sm(-170,-140,Q));kb=np.where((Q<-420)&(P<1290),0,kb);kb=np.where((Q>-300)&(P>1560),0,kb);c=kar(c,[.50,.475,.43],kb*(1-sm(16,32,b_))*.78)
-    c=kar(c,[.55,.485,.385],(1-sm(1.2,6,b_))*.8)
-    return c,b_
-def asfalt(c,x0,z0,px):
-    S_=4;d=np.zeros(c.shape[:2],np.uint8);f=lambda q:np.int32(np.round((np.asarray(q)-(x0,z0))/px*16))
-    for y in yol:
-      if y['t']!='eski':cv2.polylines(d,[f(y['p']).reshape(-1,1,2)],False,255,max(1,int(round(y['w']/px))),cv2.LINE_AA,4)
-    for x,z,r,ri in donel:
-        q=f((x,z));cv2.circle(d,tuple(int(v) for v in q),int(r/px*16),255,-1,cv2.LINE_AA,4)
-    a=(d/255.)[...,None];c=c*(1-a)+np.array([.165,.17,.178])*a
-    for x,z,r,ri in donel:
-        m=np.zeros(c.shape[:2],np.uint8);cv2.circle(m,tuple(int(v) for v in f((x,z))),int(ri/px*16),255,-1,cv2.LINE_AA,4);c=c*(1-m[...,None]/255.)+np.array([.47,.50,.30])*(m[...,None]/255.)
-    return c
-XE=576.;PX=1872/2048
-c,_=boya(XE,Z0,2048,2048,PX);c=asfalt(c,XE,Z0,PX);yeni=(np.clip(c,0,1)*255).astype(np.uint8)
-cv2.imwrite('urfa-zemin.webp',yeni[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,84])
-z=cv2.imread('eski-zemin.webp')[...,::-1].astype(np.float32)/255;px=1152/z.shape[1]
-c,b_=boya(X0,Z0,z.shape[1],z.shape[0],px);zy=np.arange(z.shape[0])*px/GS;zx=np.arange(z.shape[1])*px/GS;m=cv2.remap(np.maximum(sm(.12,1.2,np.abs(H2[:,:NX0]-old)),0).astype(np.float32),*np.meshgrid(zx.astype(np.float32),zy.astype(np.float32)),cv2.INTER_LINEAR)
-yk=1-sm(0,9,b_);bag=yk*.75;P,Q=np.meshgrid(X0+np.arange(z.shape[1])*px,Z0+np.arange(z.shape[0])*px);kk=cv2.remap(kiyi.repeat(NX0,1).astype(np.float32),*np.meshgrid(zx.astype(np.float32),zy.astype(np.float32)),cv2.INTER_LINEAR);dog=sm(-25,30,P-kk);m=np.maximum(m*dog,bag*0+yk*.7)
-z=z*(1-m[...,None])+c*m[...,None];z=asfalt(z,X0,Z0,px);z=(np.clip(z,0,1)*255).astype(np.uint8);cv2.imwrite('zemin.webp',z[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,90])
 # ---------- eski şehrin evleri: sokak boyunca bitişik, sonra ada içleri ----------
 rg=np.random.default_rng(63);YAPI=[(a[1]-.6,a[2]+.6,a[3]-.6,a[4]+.6) for a in MEY];EV=[];HUC_={}
 bok=lambda x,z:float(map_coordinates(best,[[(z-Z0)/GS],[(x-X0)/GS]],order=1,mode='nearest')[0]);yuk=lambda x,z:float(map_coordinates(H2,[[(z-Z0)/GS],[(x-X0)/GS]],order=1,mode='nearest')[0])
@@ -262,28 +239,16 @@ def koy(x,z,a,w,d,kat,tip,pay):
     HUC_.setdefault((int(x//14),int(z//14)),[]).append(K_);h=[yuk(*p) for p in K_]
     if max(h)-min(h)>(3.4 if tip<4 else 6):HUC_[(int(x//14),int(z//14))].pop();return False
     c,s_=math.cos(a),math.sin(a);on=yuk(x+d/2*s_,z+d/2*c);EV.append([round(x,2),round(z,2),round(a,3),round(w,2),round(d,2),kat,tip,round(min(h),2),round(on,2)]);return True
-for y in sorted(yol,key=lambda y:y['t']!='eski'):
-    if y['t'] not in('eski','cadde') or y.get('bag'):continue
-    p,L=y['p'],y['L'];cad=y['t']=='cadde'
-    for yn in(1,-1):
-        s_=rg.uniform(0,4)
-        while s_<L[-1]:
-            x=np.interp(s_,L,p[:,0]);z=np.interp(s_,L,p[:,1])
-            if not(1150<x<1480 and -160<z<345):s_+=6;continue
-            tx=np.interp(s_+2,L,p[:,0])-np.interp(s_-2,L,p[:,0]);tz=np.interp(s_+2,L,p[:,1])-np.interp(s_-2,L,p[:,1]);l=math.hypot(tx,tz) or 1;nx,nz=-tz/l*yn,tx/l*yn;oldu=0
-            for w in(rg.uniform(8,11.5) if cad else rg.uniform(7,10),7,5.6):
-                for d in((rg.uniform(8.5,11),7) if cad else (rg.uniform(7,9.5),6)):
-                    o=y['w']/2+(1.9 if cad else .12)+d/2;a=math.atan2(-nx,-nz);tip=(2 if rg.random()<.62 else 1) if cad else (1 if rg.random()<.2 else 0);kat=int(rg.integers(2,5)) if tip==2 else (2 if rg.random()<.62 else 1)
-                    if koy(x+nx*o,z+nz*o,a,w,d,kat,tip,1.2 if cad else .02):oldu=w;break
-                if oldu:break
-            s_+=oldu+.06 if oldu else 1.1
-n1=len(EV);gecerli=0
-for _ in range(9000):
-    x,z=rg.uniform(1160,1470),rg.uniform(-150,335)
-    if not bolgede(x,z) or bok(x,z)<5 or bok(x,z)>34:continue
-    e=min(EV,key=lambda e:(e[0]-x)**2+(e[1]-z)**2);w,d=rg.uniform(5.5,9.5),rg.uniform(5.5,8.5)
-    if math.hypot(e[0]-x,e[1]-z)<16:koy(x,z,e[2]+math.pi/2*int(rg.integers(0,4)),w,d,1 if rg.random()<.6 else 2,3,.5)
-print('ev',n1,'+',len(EV)-n1)
+# Balıklıgöl–Abide arasının yerleşimi yayımlandığı gibi korunur (ilk üretimi git geçmişinde: v19)
+_s=json.load(open('sabit-yerlesim.json'))
+def geri(l):
+    o=[]
+    for e in l:
+        K_=kose(e[0],e[1],e[2],e[3],e[4])
+        if min(bok(*p) for p in K_)<-.6:continue
+        h=[yuk(*p) for p in K_];c,s_=math.cos(e[2]),math.sin(e[2]);o.append(e[:7]+[round(min(h),2),round(yuk(e[0]+e[4]/2*s_,e[1]+e[4]/2*c),2)]);HUC_.setdefault((int(e[0]//14),int(e[1]//14)),[]).append(K_)
+    return o
+ESKEV,ESKAPT=geri(_s['ev']),geri(_s['apt']);print('korunan',len(ESKEV),len(_s['ev']),len(ESKAPT),len(_s['apt']))
 # ---------- ana caddelerin apartmanları (Balıklıgöl → Abide) ----------
 ESK=len(EV);rg=np.random.default_rng(911);LOT=[(1483,-642),(1505,-646),(1515,-637),(1518,-604),(1504,-573),(1466,-573),(1470,-626)]
 def polU(P,x,z):
@@ -298,42 +263,98 @@ def abol(x,z):
     if z>-152:return False
     if z<-560 and not 1290<x<1640:return False
     return 1150<x<1660 and z>-760 and not(x>1560 and z>-300) and not (x<1290 and z<-420)
-_b=bolgede
-def bolgede(x,z):return abol(x,z)
-KAL=[]
-def apt(kos,son=0):
-    for yi,y in enumerate(yol):
-        if y['t'] not in kos or y.get('bag'):continue
-        p,L=y['p'],y['L'];kw={'ana':3.4,'cadde':2.7,'sokak':1.5}[y['t']]
+# ---------- Karaköprü yerleşimi ----------
+EV=[];rg=np.random.default_rng(6363)
+def bolgede(x,z):
+    if z>-690 or z<-1475 or x<1290 or x>1840:return False
+    if z>-745 and x<1640:return False
+    if x<1462 and z>-1040:return False
+    return yuk(x,z)>3
+YAPI+=[(a[1]-2,a[2]+2,a[3]-2,a[4]+2) for a in MEY if a[0] in('avm','kpark','kcami','saha')]+[(1622,1636,-1112,-1086)]
+def apt2(kos):
+    for y in yol:
+        if y['t'] not in kos or not y.get('kk') or y.get('tek'):continue
+        p,L=y['p'],y['L'];kw={'ana':3.4,'cadde':2.7,'sokak':1.7}[y['t']]
         for yn in(1,-1):
             s_=rg.uniform(0,3)
             while s_<L[-1]:
-                x=np.interp(s_,L,p[:,0]);z=np.interp(s_,L,p[:,1])
-                if not(1140<x<1670 and -770<z<-145):s_+=8;continue
-                tx=np.interp(s_+4,L,p[:,0])-np.interp(s_-4,L,p[:,0]);tz=np.interp(s_+4,L,p[:,1])-np.interp(s_-4,L,p[:,1]);l=math.hypot(tx,tz) or 1;nx,nz=-tz/l*yn,tx/l*yn;ol=0
-                for w in(3.2*int(rg.integers(4,7)),12.8,9.6):
-                    for d in(rg.uniform(10.5,13.5),9):
-                        o=y['w']/2+kw+d/2;a=math.atan2(-nx,-nz);u=rg.random();kat=int(rg.integers(5,9)) if y['t']=='ana' else int(rg.integers(4,7)) if y['t']=='cadde' else int(rg.integers(3,6));tip=6 if y['t']=='ana' and u<.13 else 4 if y['t']!='sokak' or u<.3 else 5
-                        if koy(x+nx*o,z+nz*o,a,w,d,kat,tip,min(kw-.5,2.2)):ol=w;break
+                x=np.interp(s_,L,p[:,0]);z=np.interp(s_,L,p[:,1]);tx=np.interp(s_+4,L,p[:,0])-np.interp(s_-4,L,p[:,0]);tz=np.interp(s_+4,L,p[:,1])-np.interp(s_-4,L,p[:,1]);l=math.hypot(tx,tz) or 1;nx,nz=-tz/l*yn,tx/l*yn;ol=0
+                for w in(3.2*int(rg.integers(5,8)),12.8,9.6):
+                    for d in(rg.uniform(11,14),9):
+                        o=y['w']/2+kw+d/2;u=rg.random();kat=int(rg.integers(7,12)) if y['t']=='ana' else int(rg.integers(5,9)) if y['t']=='cadde' else int(rg.integers(5,8));tip=6 if y['t']=='ana' and u<.2 else 4 if y['t']!='sokak' else 5
+                        if koy(x+nx*o,z+nz*o,math.atan2(-nx,-nz),w,d,kat,tip,min(kw-.5,2.2)):ol=w;break
                     if ol:break
-                s_+=ol+(0 if rg.random()<.55 else rg.uniform(1.6,4.5)) if ol else 2.2
-apt(('ana',));apt(('cadde',));n2=len(EV);apt(('sokak',));n3=len(EV)
-for _ in range(5000):
-    x,z=rg.uniform(1160,1650),rg.uniform(-740,-150)
-    if not abol(x,z) or not 14<bok(x,z)<60:continue
-    e=min(EV[ESK:],key=lambda e:(e[0]-x)**2+(e[1]-z)**2);w=3.2*int(rg.integers(3,6));d=rg.uniform(10,12)
-    if 20<math.hypot(e[0]-x,e[1]-z)<34:koy(x,z,e[2]+math.pi/2*int(rg.integers(0,4)),w,d,int(rg.integers(4,7)),5,3)
-APT=[e for e in EV[ESK:]];EV=EV[:ESK];print('apartman',n2-ESK,n3-n2,len(APT)-n3+ESK)
+                s_+=ol+(rg.uniform(2,5) if rg.random()<.45 else rg.uniform(7,15)) if ol else 2.4
+apt2(('ana',));apt2(('cadde',));apt2(('sokak',));n2=len(EV);KULE=[]
+for _ in range(9000):
+    x,z=rg.uniform(1300,1830),rg.uniform(-1470,-700)
+    if not bolgede(x,z) or not 19<bok(x,z)<75 or any(math.hypot(x-k_[0],z-k_[1])<31 for k_ in KULE):continue
+    q=min(yol,key=lambda y:np.min(np.hypot(*(y['p']-(x,z)).T)));i=int(np.argmin(np.hypot(*(q['p']-(x,z)).T)));t_=q['p'][min(len(q['p'])-1,i+1)]-q['p'][max(0,i-1)];a=math.atan2(q['p'][i][0]-x,q['p'][i][1]-z)
+    if koy(x,z,a,16,16,int(rg.integers(9,15)),7,5):KULE.append((x,z))
+KAG=[]
+for x,z in KULE:
+    for j in range(4):
+        a=rg.uniform(0,6.28);u,v=x+math.sin(a)*rg.uniform(13,17),z+math.cos(a)*rg.uniform(13,17)
+        if bok(u,v)>4 and all(ayri([(u-1.5,v-1.5),(u+1.5,v-1.5),(u+1.5,v+1.5),(u-1.5,v+1.5)],k_) for i in(-1,0,1) for j_ in(-1,0,1) for k_ in HUC_.get((int(u//14)+i,int(v//14)+j_),())):KAG.append([round(u,1),round(v,1),int(rg.integers(0,7)),round(rg.uniform(.6,.95),2)])
+KEV=EV;EV=ESKEV;APT=ESKAPT+KEV;print('karaköprü cadde',n2,'kule',len(KULE),'ağaç',len(KAG))
+# ---------- renk ----------
+def boya(x0,z0,w,h,px,eski=None):
+    """görünen zemin: bozkır toprağı, kuru ot, kızıl Harran toprağı, kaya, kıyı kumu, asfalt izi"""
+    gxx=x0+(np.arange(w)+.5)*px;gzz=z0+(np.arange(h)+.5)*px;P,Q=np.meshgrid(gxx,gzz);al=lambda F,o=1:map_coordinates(F,[(Q-Z0)/GS,(P-X0)/GS],order=o,mode='nearest').astype(np.float32)
+    def nz(o,t):
+        r=np.random.default_rng(t);a=r.normal(size=(int(h*px/o)+5,int(w*px/o)+5));a,k=kuzgur(0,np.random.default_rng(t).normal(size=(int(1900/o)+5,int(3100/o)+5)),o,t);return map_coordinates(a,[(Q-Z0E)/o+1+k,(P-X0)/o+1],order=3,mode='nearest').astype(np.float32)
+    hh=al(H2);gy,gx_=np.gradient(gaussian_filter(H2,.8),GS);eg=al(np.hypot(gx_,gy));b_=al(best)
+    n1,n2,n3,n4=nz(120,21),nz(38,22),nz(11,23),nz(3.2,24)
+    kar=lambda a,b,t:a*(1-t[...,None])+np.array(b)*t[...,None]
+    c=np.ones((h,w,3),np.float32)*np.array([.60,.525,.385]);c=kar(c,[.545,.505,.335],cl(.5+n1*.4+n2*.35)*.75)
+    c=kar(c,[.60,.495,.365],sm(1250,1900,P)*cl(.55+n2*.5)*.85);c=kar(c,[.50,.47,.30],cl(n2*.6+n3*.35-.25)*.7);c=kar(c,[.66,.60,.47],cl(n3*.5-n1*.3-.35)*.6)
+    c=kar(c,[.62,.555,.44],sm(.22,.5,eg));c=kar(c,[.70,.62,.47],1-sm(-1.2,1.6,hh));c=kar(c,[.42,.43,.36],1-sm(-3,-1.6,hh))
+    p_,k_,m_=al(dP),al(dK),al(dM);c=kar(c,[.30,.385,.175],(1-sm(-3,4,np.minimum(al(dA),al(dO)-6)))*(.92+n3*.1))
+    ye=(1-sm(-2,20,p_))*np.where(Q>246,1-sm(0,1.3,eg-.25)*.6,1);ye=np.maximum(ye,.8*(1-sm(8,30,k_))*(1-sm(.5,1.1,eg))*(Q<284)*(k_>2));c=kar(c,[.30,.385,.175],cl(ye*(.95+n3*.12)))
+    c=kar(c,[.66,.575,.40],(1-sm(-3,0,k_))*.85);c=kar(c,[.60,.47,.27],(k_<-2)*cl(.4+n3*.4+n2*.3)*.6);c=kar(c,[.63,.555,.445],sm(.55,1.1,eg)*(k_<40));c=kar(c,[.70,.63,.51],(1-sm(2.4,4.2,m_))*(p_>0))
+    c*=(1+n4*.035+n3*.03)[...,None];sh=1+np.clip((al(gx_)+al(gy))*.35,-.22,.2);c*=sh[...,None];c=kar(c,[.16,.365,.425],1-sm(-6,-2.6,hh))
+    eb=sm(1155,1180,P)*(1-sm(1455,1485,P))*sm(-165,-140,Q)*(1-sm(325,345,Q));eb=np.where((Q>140)&(P<1296),0,eb);eb=np.where((Q>185)&(P>1352),0,eb);c=kar(c,[.57,.51,.42],eb*.75)
+    kb=sm(1150,1185,P)*(1-sm(1590,1650,P))*sm(-770,-745,Q)*(1-sm(-170,-140,Q));kb=np.where((Q<-420)&(P<1290),0,kb);kb=np.where((Q>-300)&(P>1560),0,kb);c=kar(c,[.50,.475,.43],kb*(1-sm(16,32,b_))*.78)
+    # Karaköprü: yapı araları beton grisi, kulelerin çevresi çim
+    km=np.full(P.shape,99.,np.float32);yes=np.full(P.shape,99.,np.float32)
+    for e_ in KEV:
+        i0,i1=int((e_[0]-40-x0)/px),int((e_[0]+40-x0)/px);j0,j1=int((e_[1]-40-z0)/px),int((e_[1]+40-z0)/px)
+        if i1<1 or j1<1 or i0>=w or j0>=h:continue
+        S_=(slice(max(0,j0),j1),slice(max(0,i0),i1));d_=np.hypot(P[S_]-e_[0],Q[S_]-e_[1]);km[S_]=np.minimum(km[S_],d_)
+        if e_[6]==7:yes[S_]=np.minimum(yes[S_],d_)
+    c=kar(c,[.50,.485,.455],(1-sm(14,32,km))*.8);c=kar(c,[.31,.40,.19],(1-sm(17.5,19,yes+n3*.6))*(.9+n3*.1));c=kar(c,[.55,.53,.49],(1-sm(10.8,11.6,yes)))
+    for m_ in MEY:
+        if m_[0] in('avm','kcami'):c=kar(c,[.42,.42,.42] if m_[0]=='avm' else [.60,.56,.48],(1-sm(-1,1,np.maximum(np.maximum(m_[1]-P,P-m_[2]),np.maximum(m_[3]-Q,Q-m_[4])))))
+        if m_[0] in('kpark','saha'):c=kar(c,[.30,.41,.18],(1-sm(-1,2,np.maximum(np.maximum(m_[1]-P,P-m_[2]),np.maximum(m_[3]-Q,Q-m_[4]))))*(.92+n3*.1))
+    c=kar(c,[.55,.485,.385],(1-sm(1.2,6,b_))*.8)
+    return c,b_
+def asfalt(c,x0,z0,px):
+    S_=4;d=np.zeros(c.shape[:2],np.uint8);f=lambda q:np.int32(np.round((np.asarray(q)-(x0,z0))/px*16))
+    for y in yol:
+      if y['t']!='eski':cv2.polylines(d,[f(y['p']).reshape(-1,1,2)],False,255,max(1,int(round(y['w']/px))),cv2.LINE_AA,4)
+    for x,z,r,ri in donel:
+        q=f((x,z));cv2.circle(d,tuple(int(v) for v in q),int(r/px*16),255,-1,cv2.LINE_AA,4)
+    a=(d/255.)[...,None];c=c*(1-a)+np.array([.165,.17,.178])*a
+    for x,z,r,ri in donel:
+        m=np.zeros(c.shape[:2],np.uint8);cv2.circle(m,tuple(int(v) for v in f((x,z))),int(ri/px*16),255,-1,cv2.LINE_AA,4);c=c*(1-m[...,None]/255.)+np.array([.47,.50,.30])*(m[...,None]/255.)
+    return c
+XE=576.;PX=1872/2048
+c,_=boya(XE,Z0,2048,2678,PX);c=asfalt(c,XE,Z0,PX);yeni=(np.clip(c,0,1)*255).astype(np.uint8)
+cv2.imwrite('urfa-zemin.webp',yeni[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,84])
+z=cv2.imread('eski-zemin.webp')[...,::-1].astype(np.float32)/255;px=1152/z.shape[1]
+c,b_=boya(X0,Z0E,z.shape[1],z.shape[0],px);zy=np.arange(z.shape[0])*px/GS+KZ;zx=np.arange(z.shape[1])*px/GS;m=cv2.remap(np.maximum(sm(.12,1.2,np.abs(H2[:,:NX0]-old)),0).astype(np.float32),*np.meshgrid(zx.astype(np.float32),zy.astype(np.float32)),cv2.INTER_LINEAR)
+yk=1-sm(0,9,b_);bag=yk*.75;P,Q=np.meshgrid(X0+np.arange(z.shape[1])*px,Z0E+np.arange(z.shape[0])*px);kk=cv2.remap(kiyi.repeat(NX0,1).astype(np.float32),*np.meshgrid(zx.astype(np.float32),zy.astype(np.float32)),cv2.INTER_LINEAR);dog=sm(-25,30,P-kk);m=np.maximum(m*dog,bag*0+yk*.7)
+z=z*(1-m[...,None])+c*m[...,None];z=asfalt(z,X0,Z0E,px);z=(np.clip(z,0,1)*255).astype(np.uint8);cv2.imwrite('zemin.webp',z[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,90])
 # ---------- dünya dosyası: yola düşen ağaç ve kayalar çıkar ----------
 def sec(L,pay):
-    x=L[0]/50+X0;zz=L[1]/34+Z0;d=map_coordinates(best,[(zz-Z0)/GS,(x-X0)/GS],order=1,mode='nearest');k=d>pay;print('ağaç/kaya',len(k),'kalan',k.sum());return L[0][k],L[1][k],L[2][:,k]
+    x=L[0]/50+X0;zz=L[1]/26+Z0;d=map_coordinates(best,[(zz-Z0)/GS,(x-X0)/GS],order=1,mode='nearest');k=d>pay;print('ağaç/kaya',len(k),'kalan',k.sum());return L[0][k],L[1][k],L[2][:,k]
 AG=sec(AG,3.2);KY=sec(KY,3.5)
 def evsiz(L,pay):
-    x=L[0]/50+X0;zz=L[1]/34+Z0;k=np.ones(len(x),bool);E=np.array([[e[0],e[1],math.hypot(e[3],e[4])/2] for e in EV+APT]);
+    x=L[0]/50+X0;zz=L[1]/26+Z0;k=np.ones(len(x),bool);E=np.array([[e[0],e[1],math.hypot(e[3],e[4])/2] for e in EV+APT]);
     for i in np.where((x>1140)&(x<1670)&(zz>-770)&(zz<350))[0]:
         k[i]=(np.hypot(E[:,0]-x[i],E[:,1]-zz[i])>E[:,2]+pay).all() and not any(m[1]-3<x[i]<m[2]+3 and m[3]-3<zz[i]<m[4]+3 for m in MEY)
     print('evden ayıklanan',(~k).sum());return L[0][k],L[1][k],L[2][:,k]
-AG=evsiz(AG,1.6);KY=evsiz(KY,1.);D['ag'],D['ky'],D['nx'],D['nx0']=len(AG[0]),len(KY[0]),NX,NX0
+AG=evsiz(AG,1.6);KY=evsiz(KY,1.);D['ag'],D['ky'],D['nx'],D['nx0'],D['nz'],D['z0'],D['kz']=len(AG[0]),len(KY[0]),NX,NX0,NZ,Z0,KZ
 q=np.round((H2+20)*200).clip(0,65535).astype('<u2');yu=np.full((NZ,NX),255,np.uint8);yu[:,:NX0]=YU;yu=np.minimum(yu,np.clip(np.maximum(best,0)*8,0,255)).astype(np.uint8)
 # ağın yolları: kavşak ve dönel kavşak düğümleriyle
 ag=[];AGE=[]
@@ -369,12 +390,12 @@ def yaz(L):
 top=struct.pack('<I',len(hd))+hd+q.tobytes()+yaz(AG)+yaz(KY)+yu.tobytes();open('dunya.bin','wb').write(top)
 def sade(p,n=2):
     r=[[round(float(a),1),round(float(b_),1)] for a,b_ in p[::n]];return r+([[round(float(p[-1][0]),1),round(float(p[-1][1]),1)]] if (len(p)-1)%n else [])
-json.dump({'yol':[{'ad':y['ad'],'t':y['t'],'w':y['w'],'p':sade(y['p']),**({'tap':1} if y.get('tap') else {}),**({'bag':1} if y.get('bag') else {})} for y in yol],'donel':[[round(v,1) for v in d] for d in donel],'kav':[[round(float(v),1) for v in k_] for k_ in kav],'ag':ag,'age':AGE,'ev':EV,'mey':MEY},open('urfa.json','w'),ensure_ascii=False,separators=(',',':'))
+json.dump({'yol':[{'ad':y['ad'],'t':y['t'],'w':y['w'],'p':sade(y['p']),**({'tap':1} if y.get('tap') else {}),**({'bag':1} if y.get('bag') else {}),**({'tek':1} if y.get('tek') else {}),**({'kk':1} if y.get('kk') else {})} for y in yol],'donel':[[round(v,1) for v in d] for d in donel],'kav':[[round(float(v),1) for v in k_] for k_ in kav],'ag':ag,'age':AGE,'ev':EV,'mey':MEY},open('urfa.json','w'),ensure_ascii=False,separators=(',',':'))
 V_=json.load(open('urfa.json'));KL=[];YY=[];ZB=[];LM=[];AK=[];AE=np.array([[e[0],e[1]] for e in APT+EV])
 for yi,y in enumerate(V_['yol']):
     if y['t'] not in('ana','cadde') or y.get('bag'):continue
     P=np.array(y['p']);n=len(P);D_=np.array([P[min(n-1,i+1)]-P[max(0,i-1)] for i in range(n)]);D_/=np.hypot(*D_.T)[:,None]+1e-9
-    ic=np.array([1060<x<1640 and -745<z<138 and np.hypot(*(AE-(x,z)).T).min()<30 for x,z in P]);LL=np.concatenate([[0],np.cumsum(np.hypot(*np.diff(P,axis=0).T))])
+    ic=np.array([(1060<x<1640 and -745<z<138 or z<-690 and x>1280) and np.hypot(*(AE-(x,z)).T).min()<30 or y['ad']=='Gap Bulvarı' and z<-712 for x,z in P]);LL=np.concatenate([[0],np.cumsum(np.hypot(*np.diff(P,axis=0).T))])
     for s in(1,-1):
         iy=lambda o:P+np.stack([-D_[:,1],D_[:,0]],1)*(y['w']/2+o)*s
         kw=1.7 if y['t']=='cadde' else 3.2
@@ -406,8 +427,8 @@ for yi,y in enumerate(V_['yol']):
     if y['t']=='ana':
         for q in np.arange(9,LL[-1],17.):
             x,z=np.interp(q,LL,P[:,0]),np.interp(q,LL,P[:,1])
-            if 1000<x<1900 and -760<z<240 and not kv(x,z,9) and not any(math.hypot(x-b[0],z-b[1])<7 for b in ZB):AK.append([round(float(x),1),round(float(z),1)])
-V_.update(apt=APT,kal=KL,yaya=[y for y in YY if len(y)>2],zeb=ZB,lam=LM,ref=AK,cami=CAMI,parkk=PARKK);json.dump(V_,open('urfa.json','w'),ensure_ascii=False,separators=(',',':'));print('kaldırım',len(KL),'yaya',len(YY),'geçit',len(ZB),'lamba',len(LM),'refüj ağacı',len(AK))
+            if 1000<x<1900 and -1480<z<240 and not kv(x,z,9) and not any(math.hypot(x-b[0],z-b[1])<7 for b in ZB):AK.append([round(float(x),1),round(float(z),1)])
+V_.update(apt=APT,kal=KL,yaya=[y for y in YY if len(y)>2],zeb=ZB,lam=LM,ref=AK,cami=CAMI,parkk=PARKK,kag=KAG);json.dump(V_,open('urfa.json','w'),ensure_ascii=False,separators=(',',':'));print('kaldırım',len(KL),'yaya',len(YY),'geçit',len(ZB),'lamba',len(LM),'refüj ağacı',len(AK))
 import os
 for f in('dunya.bin','zemin.webp','urfa-zemin.webp','urfa.json'):print(f,os.path.getsize(f)//1024,'KB')
 0 and cv2.imwrite('/tmp/boya.png',np.hstack([cv2.resize(z[...,::-1],(576,936)),cv2.resize(yeni[...,::-1],(936,936))]))
