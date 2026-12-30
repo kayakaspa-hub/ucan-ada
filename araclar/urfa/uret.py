@@ -88,7 +88,7 @@ def cr(p,ad=2.0):
         for j in range(n):
             t=j/n;o.append((2*t**3-3*t*t+1)*b_+(t**3-2*t*t+t)*t0+(-2*t**3+3*t*t)*c+(t**3-t*t)*t1)
     o.append(q[-1]);return np.array(o)
-GEN={'ana':23.,'cadde':11.5,'sokak':8.5}
+GEN={'ana':23.,'cadde':11.5,'sokak':8.5,'eski':5.6}
 yol=[{'ad':a,'t':t,'w':GEN[t],'v':[W(q) for q in p]} for a,t,p in Y]
 # bağlantı yolları: eğimi az tutan en kısa yol
 def bul(bas,son,cekim=None):
@@ -167,7 +167,11 @@ bas=np.array([(-43,-604),(43,604)]);kr=np.minimum(np.hypot(X+43,Z+604),np.hypot(
 hed_=gaussian_filter(np.where(best<30,hed,H),.6)
 w=(1-sm(3.5,23,best))*guc;H2=H*(1-w)+hed_*w
 a=sm(2.5,10,best);H2=H2*(1-a)+alan(H2,True)*a
-a=1-sm(.5,7,dO);a=np.where(dO<.5,1,a*sm(0,4,best));H2=H2*(1-a)+OY*a;print('otel kenarı yola',[round(float(v),1) for v in best[np.abs(dO)<1.2][::9]],'yol yüksekliği',round(float(H2[(best<0)&(dO<14)].min()),1),round(float(H2[(best<0)&(dO<14)].max()),1))
+a=1-sm(.5,7,dO);a=np.where(dO<.5,1,a*sm(0,4,best));H2=H2*(1-a)+OY*a
+MEY=[]
+for ad,x0,x1,z0,z1 in(('han',1282.5,1317,86,118.5),('bedesten',1283,1315.5,121,131),('ulu',1281.5,1312,-31,14)):
+    d=np.maximum(np.maximum(x0-X,X-x1),np.maximum(z0-Z,Z-z1));y=float(np.median(H2[(np.abs(d)<2.5)&(best>-2)]));a=(1-sm(.3,3.5,d))*sm(-.5,1.5,best);H2=H2*(1-a)+y*a;MEY.append([ad,x0,x1,z0,z1,round(y,2)])
+print(MEY);print('otel kenarı yola',[round(float(v),1) for v in best[np.abs(dO)<1.2][::9]],'yol yüksekliği',round(float(H2[(best<0)&(dO<14)].min()),1),round(float(H2[(best<0)&(dO<14)].max()),1))
 print('park çevresi',[round(float(v),1) for v in H2[(np.abs(dP)<1.6)][::25]])
 # denetim: eğimler
 for y in yol:
@@ -189,11 +193,13 @@ def boya(x0,z0,w,h,px,eski=None):
     ye=(1-sm(-2,20,p_))*np.where(Q>246,1-sm(0,1.3,eg-.25)*.6,1);ye=np.maximum(ye,.8*(1-sm(8,30,k_))*(1-sm(.5,1.1,eg))*(Q<284)*(k_>2));c=kar(c,[.30,.385,.175],cl(ye*(.95+n3*.12)))
     c=kar(c,[.66,.575,.40],(1-sm(-3,0,k_))*.85);c=kar(c,[.60,.47,.27],(k_<-2)*cl(.4+n3*.4+n2*.3)*.6);c=kar(c,[.63,.555,.445],sm(.55,1.1,eg)*(k_<40));c=kar(c,[.70,.63,.51],(1-sm(2.4,4.2,m_))*(p_>0))
     c*=(1+n4*.035+n3*.03)[...,None];sh=1+np.clip((al(gx_)+al(gy))*.35,-.22,.2);c*=sh[...,None];c=kar(c,[.16,.365,.425],1-sm(-6,-2.6,hh))
+    eb=sm(1155,1180,P)*(1-sm(1455,1485,P))*sm(-165,-140,Q)*(1-sm(325,345,Q));eb=np.where((Q>140)&(P<1296),0,eb);eb=np.where((Q>185)&(P>1352),0,eb);c=kar(c,[.57,.51,.42],eb*.75)
     c=kar(c,[.55,.485,.385],(1-sm(1.2,6,b_))*.8)
     return c,b_
 def asfalt(c,x0,z0,px):
     S_=4;d=np.zeros(c.shape[:2],np.uint8);f=lambda q:np.int32(np.round((np.asarray(q)-(x0,z0))/px*16))
-    for y in yol:cv2.polylines(d,[f(y['p']).reshape(-1,1,2)],False,255,max(1,int(round(y['w']/px))),cv2.LINE_AA,4)
+    for y in yol:
+      if y['t']!='eski':cv2.polylines(d,[f(y['p']).reshape(-1,1,2)],False,255,max(1,int(round(y['w']/px))),cv2.LINE_AA,4)
     for x,z,r,ri in donel:
         q=f((x,z));cv2.circle(d,tuple(int(v) for v in q),int(r/px*16),255,-1,cv2.LINE_AA,4)
     a=(d/255.)[...,None];c=c*(1-a)+np.array([.165,.17,.178])*a
@@ -207,13 +213,80 @@ z=cv2.imread('eski-zemin.webp')[...,::-1].astype(np.float32)/255;px=1152/z.shape
 c,b_=boya(X0,Z0,z.shape[1],z.shape[0],px);zy=np.arange(z.shape[0])*px/GS;zx=np.arange(z.shape[1])*px/GS;m=cv2.remap(np.maximum(sm(.12,1.2,np.abs(H2[:,:NX0]-old)),0).astype(np.float32),*np.meshgrid(zx.astype(np.float32),zy.astype(np.float32)),cv2.INTER_LINEAR)
 yk=1-sm(0,9,b_);bag=yk*.75;P,Q=np.meshgrid(X0+np.arange(z.shape[1])*px,Z0+np.arange(z.shape[0])*px);kk=cv2.remap(kiyi.repeat(NX0,1).astype(np.float32),*np.meshgrid(zx.astype(np.float32),zy.astype(np.float32)),cv2.INTER_LINEAR);dog=sm(-25,30,P-kk);m=np.maximum(m*dog,bag*0+yk*.7)
 z=z*(1-m[...,None])+c*m[...,None];z=asfalt(z,X0,Z0,px);z=(np.clip(z,0,1)*255).astype(np.uint8);cv2.imwrite('zemin.webp',z[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,90])
+# ---------- eski şehrin evleri: sokak boyunca bitişik, sonra ada içleri ----------
+rg=np.random.default_rng(63);YAPI=[(a[1]-.6,a[2]+.6,a[3]-.6,a[4]+.6) for a in MEY];EV=[];HUC_={}
+bok=lambda x,z:float(map_coordinates(best,[[(z-Z0)/GS],[(x-X0)/GS]],order=1,mode='nearest')[0]);yuk=lambda x,z:float(map_coordinates(H2,[[(z-Z0)/GS],[(x-X0)/GS]],order=1,mode='nearest')[0])
+def bolgede(x,z):
+    if not(1160<x<1470 and -150<z<336):return False
+    if z>143 and x<1297:return False
+    if z>170 and x>1352-(z-170)*.05:return False
+    if x<1290 and z>120+(x-1200)*.1 and x<1262:return False
+    return True
+def kose(x,z,a,w,d):
+    c,s_=math.cos(a),math.sin(a);return [(x+i*w/2*c+j*d/2*s_,z-i*w/2*s_+j*d/2*c) for i,j in((-1,-1),(1,-1),(1,1),(-1,1))]
+def ayri(A,B):
+    for P in(A,B):
+        for i in(0,1):
+            nx,nz=P[i+1][1]-P[i][1],P[i][0]-P[i+1][0];a=[p[0]*nx+p[1]*nz for p in A];b_=[p[0]*nx+p[1]*nz for p in B];l=math.hypot(nx,nz)*.04
+            if max(a)<=min(b_)+l or max(b_)<=min(a)+l:return True
+    return False
+def sigar(x,z,a,w,d,pay):
+    K_=kose(x,z,a,w,d)
+    if not all(bolgede(*p) for p in K_):return None
+    for i in range(4):
+        for t in(0,.25,.5,.75):
+            q=(K_[i][0]+(K_[(i+1)%4][0]-K_[i][0])*t,K_[i][1]+(K_[(i+1)%4][1]-K_[i][1])*t)
+            if bok(*q)<pay:return None
+            if any(q[0]>u[0] and q[0]<u[1] and q[1]>u[2] and q[1]<u[3] for u in YAPI):return None
+    for u in YAPI:
+        if not ayri(K_,[(u[0],u[2]),(u[1],u[2]),(u[1],u[3]),(u[0],u[3])]):return None
+    k=(int(x//14),int(z//14))
+    for i in(-1,0,1):
+        for j in(-1,0,1):
+            for e in HUC_.get((k[0]+i,k[1]+j),()):
+                if not ayri(K_,e):return None
+    return K_
+def koy(x,z,a,w,d,kat,tip,pay):
+    K_=sigar(x,z,a,w,d,pay)
+    if K_ is None:return False
+    HUC_.setdefault((int(x//14),int(z//14)),[]).append(K_);h=[yuk(*p) for p in K_]
+    if max(h)-min(h)>3.4:HUC_[(int(x//14),int(z//14))].pop();return False
+    c,s_=math.cos(a),math.sin(a);on=yuk(x+d/2*s_,z+d/2*c);EV.append([round(x,2),round(z,2),round(a,3),round(w,2),round(d,2),kat,tip,round(min(h),2),round(on,2)]);return True
+for y in sorted(yol,key=lambda y:y['t']!='eski'):
+    if y['t'] not in('eski','cadde') or y.get('bag'):continue
+    p,L=y['p'],y['L'];cad=y['t']=='cadde'
+    for yn in(1,-1):
+        s_=rg.uniform(0,4)
+        while s_<L[-1]:
+            x=np.interp(s_,L,p[:,0]);z=np.interp(s_,L,p[:,1])
+            if not(1150<x<1480 and -160<z<345):s_+=6;continue
+            tx=np.interp(s_+2,L,p[:,0])-np.interp(s_-2,L,p[:,0]);tz=np.interp(s_+2,L,p[:,1])-np.interp(s_-2,L,p[:,1]);l=math.hypot(tx,tz) or 1;nx,nz=-tz/l*yn,tx/l*yn;oldu=0
+            for w in(rg.uniform(8,11.5) if cad else rg.uniform(7,10),7,5.6):
+                for d in((rg.uniform(8.5,11),7) if cad else (rg.uniform(7,9.5),6)):
+                    o=y['w']/2+(1.9 if cad else .12)+d/2;a=math.atan2(-nx,-nz);tip=(2 if rg.random()<.62 else 1) if cad else (1 if rg.random()<.2 else 0);kat=int(rg.integers(2,5)) if tip==2 else (2 if rg.random()<.62 else 1)
+                    if koy(x+nx*o,z+nz*o,a,w,d,kat,tip,1.2 if cad else .02):oldu=w;break
+                if oldu:break
+            s_+=oldu+.06 if oldu else 1.1
+n1=len(EV);gecerli=0
+for _ in range(9000):
+    x,z=rg.uniform(1160,1470),rg.uniform(-150,335)
+    if not bolgede(x,z) or bok(x,z)<5 or bok(x,z)>34:continue
+    e=min(EV,key=lambda e:(e[0]-x)**2+(e[1]-z)**2);w,d=rg.uniform(5.5,9.5),rg.uniform(5.5,8.5)
+    if math.hypot(e[0]-x,e[1]-z)<16:koy(x,z,e[2]+math.pi/2*int(rg.integers(0,4)),w,d,1 if rg.random()<.6 else 2,3,.5)
+print('ev',n1,'+',len(EV)-n1)
 # ---------- dünya dosyası: yola düşen ağaç ve kayalar çıkar ----------
 def sec(L,pay):
     x=L[0]/50+X0;zz=L[1]/34+Z0;d=map_coordinates(best,[(zz-Z0)/GS,(x-X0)/GS],order=1,mode='nearest');k=d>pay;print('ağaç/kaya',len(k),'kalan',k.sum());return L[0][k],L[1][k],L[2][:,k]
-AG=sec(AG,3.2);KY=sec(KY,3.5);D['ag'],D['ky'],D['nx'],D['nx0']=len(AG[0]),len(KY[0]),NX,NX0
+AG=sec(AG,3.2);KY=sec(KY,3.5)
+def evsiz(L,pay):
+    x=L[0]/50+X0;zz=L[1]/34+Z0;k=np.ones(len(x),bool);E=np.array([[e[0],e[1],math.hypot(e[3],e[4])/2] for e in EV]);
+    for i in np.where((x>1140)&(x<1490)&(zz>-175)&(zz<350))[0]:
+        k[i]=(np.hypot(E[:,0]-x[i],E[:,1]-zz[i])>E[:,2]+pay).all() and not any(m[1]-3<x[i]<m[2]+3 and m[3]-3<zz[i]<m[4]+3 for m in MEY)
+    print('evden ayıklanan',(~k).sum());return L[0][k],L[1][k],L[2][:,k]
+AG=evsiz(AG,1.6);KY=evsiz(KY,1.);D['ag'],D['ky'],D['nx'],D['nx0']=len(AG[0]),len(KY[0]),NX,NX0
 q=np.round((H2+20)*200).clip(0,65535).astype('<u2');yu=np.full((NZ,NX),255,np.uint8);yu[:,:NX0]=YU;yu=np.minimum(yu,np.clip(np.maximum(best,0)*8,0,255)).astype(np.uint8)
 # ağın yolları: kavşak ve dönel kavşak düğümleriyle
-ag=[]
+ag=[];AGE=[]
 for y in yol:
     p,L=y['p'],y['L'];ks=[]
     for x,zz,w_ in kav:
@@ -235,7 +308,9 @@ for y in yol:
                     if u==0:a.insert(0,t)
                     else:a.append(t)
                     break
-        if len(a)>1:ag.append(a)
+        if len(a)>1:
+            if y['t']=='eski':AGE.append(len(ag))
+            ag.append(a)
 for d in donel:
     rm=(d[2]+d[3])/2;n=max(10,int(6.283*rm/6));ag.append([[round(d[0]+rm*math.sin(i/n*6.2832),1),round(d[1]+rm*math.cos(i/n*6.2832),1)] for i in range(n)]+[[round(d[0],1),round(d[1]+rm,1)]])
 hd=json.dumps(D,ensure_ascii=False,separators=(',',':')).encode();hd+=b' '*((-(4+len(hd)))%4)
@@ -244,10 +319,10 @@ def yaz(L):
 top=struct.pack('<I',len(hd))+hd+q.tobytes()+yaz(AG)+yaz(KY)+yu.tobytes();open('dunya.bin','wb').write(top)
 def sade(p,n=2):
     r=[[round(float(a),1),round(float(b_),1)] for a,b_ in p[::n]];return r+([[round(float(p[-1][0]),1),round(float(p[-1][1]),1)]] if (len(p)-1)%n else [])
-json.dump({'yol':[{'ad':y['ad'],'t':y['t'],'w':y['w'],'p':sade(y['p']),**({'tap':1} if y.get('tap') else {}),**({'bag':1} if y.get('bag') else {})} for y in yol],'donel':[[round(v,1) for v in d] for d in donel],'kav':[[round(float(v),1) for v in k_] for k_ in kav],'ag':ag},open('urfa.json','w'),ensure_ascii=False,separators=(',',':'))
+json.dump({'yol':[{'ad':y['ad'],'t':y['t'],'w':y['w'],'p':sade(y['p']),**({'tap':1} if y.get('tap') else {}),**({'bag':1} if y.get('bag') else {})} for y in yol],'donel':[[round(v,1) for v in d] for d in donel],'kav':[[round(float(v),1) for v in k_] for k_ in kav],'ag':ag,'age':AGE,'ev':EV,'mey':MEY},open('urfa.json','w'),ensure_ascii=False,separators=(',',':'))
 import os
 for f in('dunya.bin','zemin.webp','urfa-zemin.webp','urfa.json'):print(f,os.path.getsize(f)//1024,'KB')
-cv2.imwrite('/tmp/boya.png',np.hstack([cv2.resize(z[...,::-1],(576,936)),cv2.resize(yeni[...,::-1],(936,936))]))
+0 and cv2.imwrite('/tmp/boya.png',np.hstack([cv2.resize(z[...,::-1],(576,936)),cv2.resize(yeni[...,::-1],(936,936))]))
 np.save('/tmp/h2.npy',H2);im=np.clip((H2+8)/90,0,1)*255;c=cv2.applyColorMap(im.astype(np.uint8),cv2.COLORMAP_TURBO);gy,gx_=np.gradient(H2);sh=np.clip(1+(gx_+gy)*.35,.4,1.5);c=np.clip(c*sh[...,None],0,255).astype(np.uint8);c[H2<-1.7]=(120,80,30);c[best<0]=(20,20,20)
 for q in kav:cv2.circle(c,(int((q[0]-X0)/GS),int((q[1]-Z0)/GS)),4,(255,255,255),1)
 for q in donel:cv2.circle(c,(int((q[0]-X0)/GS),int((q[1]-Z0)/GS)),8,(0,255,0),2)
