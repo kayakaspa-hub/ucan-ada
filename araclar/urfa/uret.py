@@ -71,6 +71,8 @@ def alan(H,ince=False):
         h=np.where(dP<-3.2,PY-3.4,h)
     return h
 H=alan(H)
+OTEL=[(1483,-642),(1505,-646),(1515,-637),(1518,-604),(1504,-573),(1466,-573),(1470,-626)];OY=11.;dO=isaretli(OTEL);dA=np.hypot(X-1431,Z+630)-15
+H=OY+(H-OY)*sm(1,30,dO)
 # ---------- yollar ----------
 def cr(p,ad=2.0):
     q=[np.array(a,float) for a in p];o=[]
@@ -108,12 +110,12 @@ def bul(bas,son,cekim=None):
     r=np.column_stack([gaussian_filter(r[:,0],2.2,mode='nearest'),gaussian_filter(r[:,1],2.2,mode='nearest')]);r[0]=bas;r[-1]=son
     return [tuple(q) for q in r[::4]]+([tuple(r[-1])] if (len(r)-1)%4 else [])
 kuz=yol[[i for i,y in enumerate(yol) if y['ad']=='Akçakale Caddesi'][0]]
-u,al=kuz['v'][0],kuz['v'][-1];kuz['v'].append((al[0]+13,al[1]+22));u,al=kuz['v'][0],kuz['v'][-1];kuz['tap']=1
-SB=bul((-43,-604),(u[0]-130,u[1]-72))+[(u[0]-62,u[1]-72),(u[0]-12,u[1]-50),(u[0]+4,u[1]-18),u];AL=bul((43,604),(al[0]-150,al[1]+72))+[(al[0]-70,al[1]+80),(al[0]-8,al[1]+68),(al[0]+17,al[1]+32),al]
+al=kuz['v'][-1];kuz['v'].append((al[0]+13,al[1]+22));u,al=kuz['v'][0],kuz['v'][-1];kuz['tap']=1
+SB=bul((-43,-604),(u[0]-92,u[1]-92))+[(u[0]-46,u[1]-78),(u[0]-16,u[1]-52),(u[0]-3,u[1]-24),u];AL=bul((43,604),(al[0]-150,al[1]+72))+[(al[0]-70,al[1]+80),(al[0]-8,al[1]+68),(al[0]+17,al[1]+32),al]
 yol+=[{'ad':'Siberia Yolu','t':'cadde','w':GEN['cadde'],'v':SB,'bag':1},{'ad':'Alderon Yolu','t':'cadde','w':GEN['cadde'],'v':AL,'bag':1}]
 for y in yol:y['p']=cr(y['v'])
 # ---------- dönel kavşaklar ve kavşaklar ----------
-DK=[(548,501),(866,645),(562,299),(737,212),(807,205),(1168,250),(442,318),(925,573),(1068,190)]
+DK=[(807,13.5),(548,501),(866,645),(562,299),(737,212),(807,205),(1168,250),(442,318),(925,573),(1068,190)]
 donel=[]
 for q in DK:
     x,z=W(q);bu=any(y['t']=='ana' and np.min(np.hypot(*(y['p']-(x,z)).T))<4 for y in yol);donel.append([x,z,26. if bu else 19.5,11. if bu else 8.5])
@@ -165,6 +167,7 @@ bas=np.array([(-43,-604),(43,604)]);kr=np.minimum(np.hypot(X+43,Z+604),np.hypot(
 hed_=gaussian_filter(np.where(best<30,hed,H),.6)
 w=(1-sm(3.5,23,best))*guc;H2=H*(1-w)+hed_*w
 a=sm(2.5,10,best);H2=H2*(1-a)+alan(H2,True)*a
+a=1-sm(.5,7,dO);a=np.where(dO<.5,1,a*sm(0,4,best));H2=H2*(1-a)+OY*a;print('otel kenarı yola',[round(float(v),1) for v in best[np.abs(dO)<1.2][::9]],'yol yüksekliği',round(float(H2[(best<0)&(dO<14)].min()),1),round(float(H2[(best<0)&(dO<14)].max()),1))
 print('park çevresi',[round(float(v),1) for v in H2[(np.abs(dP)<1.6)][::25]])
 # denetim: eğimler
 for y in yol:
@@ -182,7 +185,7 @@ def boya(x0,z0,w,h,px,eski=None):
     c=np.ones((h,w,3),np.float32)*np.array([.60,.525,.385]);c=kar(c,[.545,.505,.335],cl(.5+n1*.4+n2*.35)*.75)
     c=kar(c,[.60,.495,.365],sm(1250,1900,P)*cl(.55+n2*.5)*.85);c=kar(c,[.50,.47,.30],cl(n2*.6+n3*.35-.25)*.7);c=kar(c,[.66,.60,.47],cl(n3*.5-n1*.3-.35)*.6)
     c=kar(c,[.62,.555,.44],sm(.22,.5,eg));c=kar(c,[.70,.62,.47],1-sm(-1.2,1.6,hh));c=kar(c,[.42,.43,.36],1-sm(-3,-1.6,hh))
-    p_,k_,m_=al(dP),al(dK),al(dM)
+    p_,k_,m_=al(dP),al(dK),al(dM);c=kar(c,[.30,.385,.175],(1-sm(-3,4,np.minimum(al(dA),al(dO)-6)))*(.92+n3*.1))
     ye=(1-sm(-2,20,p_))*np.where(Q>246,1-sm(0,1.3,eg-.25)*.6,1);ye=np.maximum(ye,.8*(1-sm(8,30,k_))*(1-sm(.5,1.1,eg))*(Q<284)*(k_>2));c=kar(c,[.30,.385,.175],cl(ye*(.95+n3*.12)))
     c=kar(c,[.66,.575,.40],(1-sm(-3,0,k_))*.85);c=kar(c,[.60,.47,.27],(k_<-2)*cl(.4+n3*.4+n2*.3)*.6);c=kar(c,[.63,.555,.445],sm(.55,1.1,eg)*(k_<40));c=kar(c,[.70,.63,.51],(1-sm(2.4,4.2,m_))*(p_>0))
     c*=(1+n4*.035+n3*.03)[...,None];sh=1+np.clip((al(gx_)+al(gy))*.35,-.22,.2);c*=sh[...,None];c=kar(c,[.16,.365,.425],1-sm(-6,-2.6,hh))
