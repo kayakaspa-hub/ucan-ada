@@ -19,11 +19,8 @@ def gur(olc,tohum):
 # ---------- arazi ----------
 def g(x,y,a,b_,h,r=0):
     u0,v0=W((x,y));c,s=math.cos(r),math.sin(r);dx,dz=X-u0,Z-v0;u=dx*c+dz*s;v=-dx*s+dz*c;return h*np.exp(-(u/(a*K))**2-(v/(b_*K))**2)
-E=9+1.45*(g(330,640,130,120,46)+g(300,480,95,110,30)+g(430,700,110,70,22)+g(575,574,62,15,25,-.03)+g(480,630,90,45,14)+g(330,240,90,90,16)+g(620,90,130,70,14)+g(690,400,70,110,7)+g(1010,95,150,60,11)-g(1150,650,260,170,3)-g(600,508,60,16,2.5))
+E=9+1.45*(g(330,640,130,120,46)+g(300,480,95,110,30)+g(430,700,110,70,22)+g(480,630,90,45,14)+g(330,240,90,90,16)+g(620,90,130,70,14)+g(690,400,70,110,7)+g(1010,95,150,60,11)-g(1150,650,260,170,3))
 E+=gur(150,1)*1.5+gur(60,2)*.7+gur(24,3)*.18*(1+np.clip((E-12)/12,0,3))
-# Balıklıgöl ve Ayn Zeliha için ayrılan çukurlar
-for (px,py),w,h,a,d in (((580,512),30,6.5,.14,3.2),((582,540),9,7,0,2.6)):
-    u0,v0=W((px,py));c,s=math.cos(a),math.sin(a);u=np.abs((X-u0)*c+(Z-v0)*s)-w*K/1;v=np.abs(-(X-u0)*s+(Z-v0)*c)-h*K/1;E-=d*(1-sm(-3,3,np.maximum(u,v)))
 # eski kıyıdan doğuya: bozkır düzlüğü, dışta deniz
 kiyi=np.array([X0+GS*(np.flatnonzero(r>-1.2)[-1] if (r>-1.2).any() else 200) for r in old]);kiyi=gaussian_filter(kiyi,6)[:,None]
 kon=np.hypot(np.maximum(0,np.abs(Z)-560)/1.0,np.maximum(0,X-2130)/1.0)+gur(170,5)*16+gur(60,6)*6   # dış kıyı biçimi
@@ -37,6 +34,43 @@ m=sm(-70,25,X-kiyi);Nm=-7.5+(N+7.5)*m;k=2.2
 H=np.where(m>0,np.logaddexp(A/k,Nm/k)*k-np.where(np.minimum(A,Nm)<-6,0,0),A)
 H=np.where(np.abs(H-np.maximum(A,Nm))<1.6,H,np.maximum(A,Nm));H=np.maximum(H-(H-A<.02)*0,-7.5)
 H[(m<=0)&(X<=576)]=A[(m<=0)&(X<=576)]
+# ---------- Gölbaşı: düz park, kale kayalığı, hendek, merdiven (balikli.js ile aynı ölçüler) ----------
+PY=8.5
+PARK=[(1072,131),(1150,131),(1200,134.5),(1240,141.5),(1290,142),(1290,250),(1050,250),(1044,235),(1044,190),(1052,176),(1067,156)]
+KALE=[(996,296),(1040,289),(1112,283),(1172,280),(1218,287),(1214,331),(1122,322),(1098,320),(1082,331),(1003,333),(988,315)]
+MER=[(1122,249),(1146,262),(1178,276),(1180,288)]
+def isaretli(P):
+    q=np.array(P,float);d=np.full(X.shape,1e9);ic=np.zeros(X.shape,bool)
+    for i in range(len(q)):
+        a,b_=q[i],q[(i+1)%len(q)];e=b_-a;t=np.clip(((X-a[0])*e[0]+(Z-a[1])*e[1])/(e@e),0,1);d=np.minimum(d,np.hypot(X-a[0]-t*e[0],Z-a[1]-t*e[1]))
+        ic^=((a[1]>Z)!=(b_[1]>Z))&(X<(b_[0]-a[0])*(Z-a[1])/(b_[1]-a[1]+1e-9)+a[0])
+    return np.where(ic,-d,d)
+dP,dK=isaretli(PARK),isaretli(KALE)
+def hat(P):
+    q=np.array(P,float);d=np.full(X.shape,1e9);s_=np.zeros(X.shape);L=0
+    for i in range(len(q)-1):
+        a,b_=q[i],q[i+1];e=b_-a;l=np.hypot(*e);t=np.clip(((X-a[0])*e[0]+(Z-a[1])*e[1])/(l*l),0,1);n=np.hypot(X-a[0]-t*e[0],Z-a[1]-t*e[1]);y_=n<d;d=np.where(y_,n,d);s_=np.where(y_,L+t*l,s_);L+=l
+    return d,s_,L
+dM,sM,LM=hat(MER)
+plat=PY+24.5+8*sm(1190,1000,X)
+tume=gur(26,31)*.7+gur(12,32)*.25+3.2*np.exp(-((X-1092)/20)**2-((Z-306)/11)**2)+2*np.exp(-((X-1035)/18)**2-((Z-312)/10)**2)
+guney=np.maximum(sm(300,322,Z+(X-1110)*.02)*sm(-8,6,dK),np.maximum(sm(1000,985,X),sm(1212,1224,X)*sm(286,300,Z)))
+def alan(H,ince=False):
+    h=PY+(H-PY)*sm(2,34 if ince else 46,dP)
+    # güney ve batı sırtı: hendeğin dış kıyısı kaleden biraz alçak
+    sirt=plat-4-9*sm(1040,1215,X)-np.maximum(dK-9,0)*.33
+    h=np.maximum(h,np.where(dK<90,h+(np.maximum(sirt,h)-h)*guney,h))
+    # kuzey yamacı: kayalık, parka iner
+    kay=PY+(plat-6-PY)*(1-sm(-1,31,dK))+(gur(9,33)*1.3+gur(4.5,34)*.5)*sm(33,20,dK)*sm(-2,5,dK)
+    h=h*guney+(np.maximum(h,kay))*(1-guney)
+    if ince:
+        hen=guney*sm(.2,1.6,dK)*(1-sm(8.4,10.5,dK));h=h*(1-hen)+(plat-17+gur(7,35)*.5)*hen
+    h=np.where(dK<-.6,plat+tume*sm(-1,-7,dK),h)
+    if ince:
+        w=1-sm(3.2,8.5,dM);y=PY+(PY+24.5+.6-PY)*np.clip((sM-5)/(LM-14),0,1);w=np.where(dP<0,0,w);w=np.where(dK<-3,w*sm(-14,-5,dK),w);h=h*(1-w)+y*w
+        h=np.where(dP<-3.2,PY-3.4,h)
+    return h
+H=alan(H)
 # ---------- yollar ----------
 def cr(p,ad=2.0):
     q=[np.array(a,float) for a in p];o=[]
@@ -130,6 +164,8 @@ for x,z,r,_ in donel:
 bas=np.array([(-43,-604),(43,604)]);kr=np.minimum(np.hypot(X+43,Z+604),np.hypot(X-43,Z-604));guc=sm(4,40,kr)
 hed_=gaussian_filter(np.where(best<30,hed,H),.6)
 w=(1-sm(3.5,23,best))*guc;H2=H*(1-w)+hed_*w
+a=sm(2.5,10,best);H2=H2*(1-a)+alan(H2,True)*a
+print('park çevresi',[round(float(v),1) for v in H2[(np.abs(dP)<1.6)][::25]])
 # denetim: eğimler
 for y in yol:
     h=oku(H2,y['p']);n=5;e=np.abs(h[n:]-h[:-n])/np.maximum(1,y['L'][n:]-y['L'][:-n]);print('%-28s %5d u  eğim en çok %.2f  yükseklik %.0f–%.0f'%(y['ad'] or '-',y['L'][-1],e.max(),h.min(),h.max()))
@@ -146,6 +182,9 @@ def boya(x0,z0,w,h,px,eski=None):
     c=np.ones((h,w,3),np.float32)*np.array([.60,.525,.385]);c=kar(c,[.545,.505,.335],cl(.5+n1*.4+n2*.35)*.75)
     c=kar(c,[.60,.495,.365],sm(1250,1900,P)*cl(.55+n2*.5)*.85);c=kar(c,[.50,.47,.30],cl(n2*.6+n3*.35-.25)*.7);c=kar(c,[.66,.60,.47],cl(n3*.5-n1*.3-.35)*.6)
     c=kar(c,[.62,.555,.44],sm(.22,.5,eg));c=kar(c,[.70,.62,.47],1-sm(-1.2,1.6,hh));c=kar(c,[.42,.43,.36],1-sm(-3,-1.6,hh))
+    p_,k_,m_=al(dP),al(dK),al(dM)
+    ye=(1-sm(-2,20,p_))*np.where(Q>246,1-sm(0,1.3,eg-.25)*.6,1);ye=np.maximum(ye,.8*(1-sm(8,30,k_))*(1-sm(.5,1.1,eg))*(Q<284)*(k_>2));c=kar(c,[.30,.385,.175],cl(ye*(.95+n3*.12)))
+    c=kar(c,[.66,.575,.40],(1-sm(-3,0,k_))*.85);c=kar(c,[.60,.47,.27],(k_<-2)*cl(.4+n3*.4+n2*.3)*.6);c=kar(c,[.63,.555,.445],sm(.55,1.1,eg)*(k_<40));c=kar(c,[.70,.63,.51],(1-sm(2.4,4.2,m_))*(p_>0))
     c*=(1+n4*.035+n3*.03)[...,None];sh=1+np.clip((al(gx_)+al(gy))*.35,-.22,.2);c*=sh[...,None];c=kar(c,[.16,.365,.425],1-sm(-6,-2.6,hh))
     c=kar(c,[.55,.485,.385],(1-sm(1.2,6,b_))*.8)
     return c,b_
@@ -206,7 +245,7 @@ json.dump({'yol':[{'ad':y['ad'],'t':y['t'],'w':y['w'],'p':sade(y['p']),**({'tap'
 import os
 for f in('dunya.bin','zemin.webp','urfa-zemin.webp','urfa.json'):print(f,os.path.getsize(f)//1024,'KB')
 cv2.imwrite('/tmp/boya.png',np.hstack([cv2.resize(z[...,::-1],(576,936)),cv2.resize(yeni[...,::-1],(936,936))]))
-im=np.clip((H2+8)/90,0,1)*255;c=cv2.applyColorMap(im.astype(np.uint8),cv2.COLORMAP_TURBO);gy,gx_=np.gradient(H2);sh=np.clip(1+(gx_+gy)*.35,.4,1.5);c=np.clip(c*sh[...,None],0,255).astype(np.uint8);c[H2<-1.7]=(120,80,30);c[best<0]=(20,20,20)
+np.save('/tmp/h2.npy',H2);im=np.clip((H2+8)/90,0,1)*255;c=cv2.applyColorMap(im.astype(np.uint8),cv2.COLORMAP_TURBO);gy,gx_=np.gradient(H2);sh=np.clip(1+(gx_+gy)*.35,.4,1.5);c=np.clip(c*sh[...,None],0,255).astype(np.uint8);c[H2<-1.7]=(120,80,30);c[best<0]=(20,20,20)
 for q in kav:cv2.circle(c,(int((q[0]-X0)/GS),int((q[1]-Z0)/GS)),4,(255,255,255),1)
 for q in donel:cv2.circle(c,(int((q[0]-X0)/GS),int((q[1]-Z0)/GS)),8,(0,255,0),2)
 cv2.imwrite('/tmp/urfa.png',cv2.resize(c,None,fx=1.6,fy=1.6))
