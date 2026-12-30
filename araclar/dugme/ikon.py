@@ -8,7 +8,7 @@ def ikon(ad,cik,ok=0):
     o=np.zeros((s,s,4),np.float32);px=np.pad(np.dstack([v,v,v,al*255]),((s,s),(s,s),(0,0)));o=px[cy+s-s//2:cy+s-s//2+s,cx+s-s//2:cx+s-s//2+s]
     # saydamlıkla çarpılı küçültme
     A=o[:,:,3:]/255;k=cv2.resize(np.dstack([o[:,:,:3]*A,o[:,:,3]]),(160,160),interpolation=cv2.INTER_AREA);A=np.maximum(k[:,:,3:]/255,1e-3);cv2.imwrite(cik,np.dstack([k[:,:,:3]/A,k[:,:,3]]).clip(0,255).astype(np.uint8))
-for a,c in(('comel','ik-comel.png'),('nisan','ik-ayak.png'),('atla0','ik-z0.png'),('atla1','ik-z1.png'),('atla2','ik-z2.png'),('yuru3','ik-yuru.png'),('kos1','ik-kos.png'),('yuru0','ik-hizli.png')):ikon(a,c)
+for a,c in(('comel','ik-comel.png'),('nisan','ik-ayak.png'),('atla0','ik-z0.png'),('atla1','ik-z1.png'),('atla2','ik-z2.png'),('yuru2','ik-yuru.png'),('kos0','ik-kos.png'),('kos3','ik-hizli.png')):ikon(a,c)
 F=['ik-comel.png','ik-ayak.png','ik-z0.png','ik-z1.png','ik-z2.png','ik-yuru.png','ik-hizli.png','ik-kos.png'];R=[]
 for s in(160,48):
     r=[]
