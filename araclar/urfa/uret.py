@@ -114,6 +114,15 @@ al=kuz['v'][-1];kuz['v'].append((al[0]+13,al[1]+22));u,al=kuz['v'][0],kuz['v'][-
 SB=bul((-43,-604),(u[0]-92,u[1]-92))+[(u[0]-46,u[1]-78),(u[0]-16,u[1]-52),(u[0]-3,u[1]-24),u];AL=bul((43,604),(al[0]-150,al[1]+72))+[(al[0]-70,al[1]+80),(al[0]-8,al[1]+68),(al[0]+17,al[1]+32),al]
 yol+=[{'ad':'Siberia Yolu','t':'cadde','w':GEN['cadde'],'v':SB,'bag':1},{'ad':'Alderon Yolu','t':'cadde','w':GEN['cadde'],'v':AL,'bag':1}]
 for y in yol:y['p']=cr(y['v'])
+# ara sokakların uçları en yakın yolun çizgisine oturur
+import yol as _Y
+_na=len(_Y._A);_ek=[y for y in yol if y['t']=='sokak' and not y['ad']][-_na:]
+for y in _ek:
+    v=[tuple(map(float,q)) for q in y['v']]
+    for u in(0,-1):
+        q=min((p for o in yol if o is not y and o['t']!='eski' for p in o['p']),key=lambda p:math.hypot(p[0]-v[u][0],p[1]-v[u][1]));d_=math.hypot(q[0]-v[u][0],q[1]-v[u][1]);assert d_<22,(v[u],q)
+        v[u]=(float(q[0]),float(q[1]))
+    y['v']=v;y['p']=cr(v)
 # ---------- dönel kavşaklar ve kavşaklar ----------
 DK=[(807,13.5),(548,501),(866,645),(562,299),(737,212),(807,205),(1168,250),(442,318),(925,573),(1068,190)]
 donel=[]
@@ -194,6 +203,7 @@ def boya(x0,z0,w,h,px,eski=None):
     c=kar(c,[.66,.575,.40],(1-sm(-3,0,k_))*.85);c=kar(c,[.60,.47,.27],(k_<-2)*cl(.4+n3*.4+n2*.3)*.6);c=kar(c,[.63,.555,.445],sm(.55,1.1,eg)*(k_<40));c=kar(c,[.70,.63,.51],(1-sm(2.4,4.2,m_))*(p_>0))
     c*=(1+n4*.035+n3*.03)[...,None];sh=1+np.clip((al(gx_)+al(gy))*.35,-.22,.2);c*=sh[...,None];c=kar(c,[.16,.365,.425],1-sm(-6,-2.6,hh))
     eb=sm(1155,1180,P)*(1-sm(1455,1485,P))*sm(-165,-140,Q)*(1-sm(325,345,Q));eb=np.where((Q>140)&(P<1296),0,eb);eb=np.where((Q>185)&(P>1352),0,eb);c=kar(c,[.57,.51,.42],eb*.75)
+    kb=sm(1150,1185,P)*(1-sm(1590,1650,P))*sm(-770,-745,Q)*(1-sm(-170,-140,Q));kb=np.where((Q<-420)&(P<1290),0,kb);kb=np.where((Q>-300)&(P>1560),0,kb);c=kar(c,[.50,.475,.43],kb*(1-sm(16,32,b_))*.78)
     c=kar(c,[.55,.485,.385],(1-sm(1.2,6,b_))*.8)
     return c,b_
 def asfalt(c,x0,z0,px):
@@ -250,7 +260,7 @@ def koy(x,z,a,w,d,kat,tip,pay):
     K_=sigar(x,z,a,w,d,pay)
     if K_ is None:return False
     HUC_.setdefault((int(x//14),int(z//14)),[]).append(K_);h=[yuk(*p) for p in K_]
-    if max(h)-min(h)>3.4:HUC_[(int(x//14),int(z//14))].pop();return False
+    if max(h)-min(h)>(3.4 if tip<4 else 6):HUC_[(int(x//14),int(z//14))].pop();return False
     c,s_=math.cos(a),math.sin(a);on=yuk(x+d/2*s_,z+d/2*c);EV.append([round(x,2),round(z,2),round(a,3),round(w,2),round(d,2),kat,tip,round(min(h),2),round(on,2)]);return True
 for y in sorted(yol,key=lambda y:y['t']!='eski'):
     if y['t'] not in('eski','cadde') or y.get('bag'):continue
@@ -274,13 +284,53 @@ for _ in range(9000):
     e=min(EV,key=lambda e:(e[0]-x)**2+(e[1]-z)**2);w,d=rg.uniform(5.5,9.5),rg.uniform(5.5,8.5)
     if math.hypot(e[0]-x,e[1]-z)<16:koy(x,z,e[2]+math.pi/2*int(rg.integers(0,4)),w,d,1 if rg.random()<.6 else 2,3,.5)
 print('ev',n1,'+',len(EV)-n1)
+# ---------- ana caddelerin apartmanları (Balıklıgöl → Abide) ----------
+ESK=len(EV);rg=np.random.default_rng(911);LOT=[(1483,-642),(1505,-646),(1515,-637),(1518,-604),(1504,-573),(1466,-573),(1470,-626)]
+def polU(P,x,z):
+    ic=False;d=1e9
+    for i in range(len(P)):
+        a,b=P[i],P[i-1];e,f=b[0]-a[0],b[1]-a[1];t=max(0,min(1,((x-a[0])*e+(z-a[1])*f)/(e*e+f*f)));d=min(d,math.hypot(x-a[0]-e*t,z-a[1]-f*t))
+        if (a[1]>z)!=(b[1]>z) and x<e*(z-a[1])/f+a[0]:ic=not ic
+    return -d if ic else d
+CAMI=(1402,-238,17.);PARKK=(1250,-317,18.)
+def abol(x,z):
+    if polU(LOT,x,z)<4 or math.hypot(x-1431,z+630)<19 or math.hypot(x-CAMI[0],z-CAMI[1])<CAMI[2] or math.hypot(x-PARKK[0],z-PARKK[1])<PARKK[2]:return False
+    if z>-152:return False
+    if z<-560 and not 1290<x<1640:return False
+    return 1150<x<1660 and z>-760 and not(x>1560 and z>-300) and not (x<1290 and z<-420)
+_b=bolgede
+def bolgede(x,z):return abol(x,z)
+KAL=[]
+def apt(kos,son=0):
+    for yi,y in enumerate(yol):
+        if y['t'] not in kos or y.get('bag'):continue
+        p,L=y['p'],y['L'];kw={'ana':3.4,'cadde':2.7,'sokak':1.5}[y['t']]
+        for yn in(1,-1):
+            s_=rg.uniform(0,3)
+            while s_<L[-1]:
+                x=np.interp(s_,L,p[:,0]);z=np.interp(s_,L,p[:,1])
+                if not(1140<x<1670 and -770<z<-145):s_+=8;continue
+                tx=np.interp(s_+4,L,p[:,0])-np.interp(s_-4,L,p[:,0]);tz=np.interp(s_+4,L,p[:,1])-np.interp(s_-4,L,p[:,1]);l=math.hypot(tx,tz) or 1;nx,nz=-tz/l*yn,tx/l*yn;ol=0
+                for w in(3.2*int(rg.integers(4,7)),12.8,9.6):
+                    for d in(rg.uniform(10.5,13.5),9):
+                        o=y['w']/2+kw+d/2;a=math.atan2(-nx,-nz);u=rg.random();kat=int(rg.integers(5,9)) if y['t']=='ana' else int(rg.integers(4,7)) if y['t']=='cadde' else int(rg.integers(3,6));tip=6 if y['t']=='ana' and u<.13 else 4 if y['t']!='sokak' or u<.3 else 5
+                        if koy(x+nx*o,z+nz*o,a,w,d,kat,tip,min(kw-.5,2.2)):ol=w;break
+                    if ol:break
+                s_+=ol+(0 if rg.random()<.55 else rg.uniform(1.6,4.5)) if ol else 2.2
+apt(('ana',));apt(('cadde',));n2=len(EV);apt(('sokak',));n3=len(EV)
+for _ in range(5000):
+    x,z=rg.uniform(1160,1650),rg.uniform(-740,-150)
+    if not abol(x,z) or not 14<bok(x,z)<60:continue
+    e=min(EV[ESK:],key=lambda e:(e[0]-x)**2+(e[1]-z)**2);w=3.2*int(rg.integers(3,6));d=rg.uniform(10,12)
+    if 20<math.hypot(e[0]-x,e[1]-z)<34:koy(x,z,e[2]+math.pi/2*int(rg.integers(0,4)),w,d,int(rg.integers(4,7)),5,3)
+APT=[e for e in EV[ESK:]];EV=EV[:ESK];print('apartman',n2-ESK,n3-n2,len(APT)-n3+ESK)
 # ---------- dünya dosyası: yola düşen ağaç ve kayalar çıkar ----------
 def sec(L,pay):
     x=L[0]/50+X0;zz=L[1]/34+Z0;d=map_coordinates(best,[(zz-Z0)/GS,(x-X0)/GS],order=1,mode='nearest');k=d>pay;print('ağaç/kaya',len(k),'kalan',k.sum());return L[0][k],L[1][k],L[2][:,k]
 AG=sec(AG,3.2);KY=sec(KY,3.5)
 def evsiz(L,pay):
-    x=L[0]/50+X0;zz=L[1]/34+Z0;k=np.ones(len(x),bool);E=np.array([[e[0],e[1],math.hypot(e[3],e[4])/2] for e in EV]);
-    for i in np.where((x>1140)&(x<1490)&(zz>-175)&(zz<350))[0]:
+    x=L[0]/50+X0;zz=L[1]/34+Z0;k=np.ones(len(x),bool);E=np.array([[e[0],e[1],math.hypot(e[3],e[4])/2] for e in EV+APT]);
+    for i in np.where((x>1140)&(x<1670)&(zz>-770)&(zz<350))[0]:
         k[i]=(np.hypot(E[:,0]-x[i],E[:,1]-zz[i])>E[:,2]+pay).all() and not any(m[1]-3<x[i]<m[2]+3 and m[3]-3<zz[i]<m[4]+3 for m in MEY)
     print('evden ayıklanan',(~k).sum());return L[0][k],L[1][k],L[2][:,k]
 AG=evsiz(AG,1.6);KY=evsiz(KY,1.);D['ag'],D['ky'],D['nx'],D['nx0']=len(AG[0]),len(KY[0]),NX,NX0
@@ -320,6 +370,44 @@ top=struct.pack('<I',len(hd))+hd+q.tobytes()+yaz(AG)+yaz(KY)+yu.tobytes();open('
 def sade(p,n=2):
     r=[[round(float(a),1),round(float(b_),1)] for a,b_ in p[::n]];return r+([[round(float(p[-1][0]),1),round(float(p[-1][1]),1)]] if (len(p)-1)%n else [])
 json.dump({'yol':[{'ad':y['ad'],'t':y['t'],'w':y['w'],'p':sade(y['p']),**({'tap':1} if y.get('tap') else {}),**({'bag':1} if y.get('bag') else {})} for y in yol],'donel':[[round(v,1) for v in d] for d in donel],'kav':[[round(float(v),1) for v in k_] for k_ in kav],'ag':ag,'age':AGE,'ev':EV,'mey':MEY},open('urfa.json','w'),ensure_ascii=False,separators=(',',':'))
+V_=json.load(open('urfa.json'));KL=[];YY=[];ZB=[];LM=[];AK=[];AE=np.array([[e[0],e[1]] for e in APT+EV])
+for yi,y in enumerate(V_['yol']):
+    if y['t'] not in('ana','cadde') or y.get('bag'):continue
+    P=np.array(y['p']);n=len(P);D_=np.array([P[min(n-1,i+1)]-P[max(0,i-1)] for i in range(n)]);D_/=np.hypot(*D_.T)[:,None]+1e-9
+    ic=np.array([1060<x<1640 and -745<z<138 and np.hypot(*(AE-(x,z)).T).min()<30 for x,z in P]);LL=np.concatenate([[0],np.cumsum(np.hypot(*np.diff(P,axis=0).T))])
+    for s in(1,-1):
+        iy=lambda o:P+np.stack([-D_[:,1],D_[:,0]],1)*(y['w']/2+o)*s
+        kw=1.7 if y['t']=='cadde' else 3.2
+        A_,B_=iy(-.05),iy(kw);bos=np.array([bok(*q)>kw-.9 and bok(*a)>-.6 for q,a in zip(B_,A_)])&ic;i=0
+        kws=np.full(n,kw)
+        if y['t']=='cadde':kws=np.where(P[:,1]<-150,2.6,1.7);B_=P+np.stack([-D_[:,1],D_[:,0]],1)*(y['w']/2+kws)[:,None]*s
+        while i<n:
+            if not bos[i]:i+=1;continue
+            j=i
+            while j+1<n and bos[j+1]:j+=1
+            if j-i>1:KL.append([[round(float(v),2) for v in(*A_[k],*B_[k])] for k in range(i,j+1)])
+            i=j+1
+        M_=iy(1.0 if y['t']=='cadde' else 1.6);i=0
+        while i<n:
+            if not ic[i]:i+=1;continue
+            j=i
+            while j+1<n and ic[j+1]:j+=1
+            if j-i>3:YY.append([[round(float(a),1),round(float(b),1)] for a,b in M_[i:j+1] if not any(math.hypot(a-d[0],b-d[1])<d[2]+1.2 for d in V_['donel'])])
+            i=j+1
+        for q in np.arange(12 if s>0 else 30,LL[-1],36.):
+            i=int(np.searchsorted(LL,q)) if q<LL[-1] else n-1
+            if i<n and bos[i]:c=iy(.55)[i];LM.append([round(float(c[0]),2),round(float(c[1]),2),round(math.atan2(-D_[i][1]*-s,D_[i][0]*-s),3)])
+    # yaya geçitleri ve refüj ağaçları
+    kv=lambda x,z,p:any(math.hypot(x-k[0],z-k[1])<k[2]*.62+p for k in V_['kav']) or any(math.hypot(x-d[0],z-d[1])<d[2]+p for d in V_['donel'])
+    son=-60
+    for i in range(2,n-2):
+        x,z=P[i]
+        if ic[i] and not kv(x,z,5) and LL[i]-son>85:son=LL[i];ZB.append([round(float(x),1),round(float(z),1),round(math.atan2(*D_[i]),3),y['w']])
+    if y['t']=='ana':
+        for q in np.arange(9,LL[-1],17.):
+            x,z=np.interp(q,LL,P[:,0]),np.interp(q,LL,P[:,1])
+            if 1000<x<1900 and -760<z<240 and not kv(x,z,9) and not any(math.hypot(x-b[0],z-b[1])<7 for b in ZB):AK.append([round(float(x),1),round(float(z),1)])
+V_.update(apt=APT,kal=KL,yaya=[y for y in YY if len(y)>2],zeb=ZB,lam=LM,ref=AK,cami=CAMI,parkk=PARKK);json.dump(V_,open('urfa.json','w'),ensure_ascii=False,separators=(',',':'));print('kaldırım',len(KL),'yaya',len(YY),'geçit',len(ZB),'lamba',len(LM),'refüj ağacı',len(AK))
 import os
 for f in('dunya.bin','zemin.webp','urfa-zemin.webp','urfa.json'):print(f,os.path.getsize(f)//1024,'KB')
 0 and cv2.imwrite('/tmp/boya.png',np.hstack([cv2.resize(z[...,::-1],(576,936)),cv2.resize(yeni[...,::-1],(936,936))]))
