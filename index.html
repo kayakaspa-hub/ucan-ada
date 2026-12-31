@@ -1855,7 +1855,7 @@ function drawViewmodel(dt){
  if(!me.fps||scoped||me.dead||!playing||arac?.ben)return;
  if(!vmGun||vmTeam!==me.team||vmMan!==mine)buildViewmodel();
  const sp=Math.min(1,Math.hypot(me.vx,me.vz)/6);vmBob+=dt*(4+sp*6);vmKick=Math.max(0,vmKick-dt*9);vmFlash-=dt;
- const hitT=mine.t>0&&(mine.act==='yumruk'||mine.act==='tekme')?Math.sin(Math.min(1,mine.t/.3)*Math.PI):0;
+ const hitT=mine.t>0&&mine.act==='tekme'?Math.sin(Math.min(1,mine.t/.3)*Math.PI):0;
  const narrow=Math.min(1,cam.aspect/2);
  vmRoot.position.set(.19*narrow+Math.sin(vmBob)*.008*sp,-.3+Math.abs(Math.cos(vmBob))*.008*sp+vmKick*.012,-.82+vmKick*.07-hitT*.28);
  vmRoot.rotation.set(vmKick*.05-hitT*.15,.05+hitT*.3,0);
@@ -2059,12 +2059,14 @@ function drawMap(){
 }
 const angle=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k;
 let last=performance.now(),mins=720;
+let sahneTemiz=false;
 function loop(now){
  const dt=Math.max(0,Math.min((now-last)/1000,.05));last=now;
  let x=jx+(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),y=jy+(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
  const n=Math.hypot(x,y);if(n>1){x/=n;y/=n}
- if(!playing){if(harita.acik)harita.ac(false);requestAnimationFrame(loop);return}
- if(duruyor&&!netMode){if(!anada&&now-durCiz>500){durCiz=now;renderer.render(scene,cam);drawViewmodel(0)}requestAnimationFrame(loop);return} // menü resimle kaplı: 3B sahne çizilmez, pil harcanmaz
+ if(!playing){if(!sahneTemiz&&!anada){sahneTemiz=true;renderer.render(scene,cam)}if(harita.acik)harita.ac(false);requestAnimationFrame(loop);return}
+  sahneTemiz=false;
+ if(duruyor&&!netMode){if(!anada&&now-durCiz>500){durCiz=now;renderer.render(scene,cam)}requestAnimationFrame(loop);return} // menü resimle kaplı: 3B sahne çizilmez, pil harcanmaz
  const gx=x,gy=y;if(me.ko)x=y=0;
  if(ghost){ // hayalet: baktığı yöne serbestçe uçar, hiçbir şeye dokunmaz
   const sp=14*dt,f=-gy,cp=Math.cos(pitch),up=(jump||keys.Space?1:0)-(ghostDown||keys.KeyC?1:0);
